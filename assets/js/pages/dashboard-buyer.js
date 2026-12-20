@@ -1,5 +1,5 @@
 import { getFirebaseServices } from '../firebase/firebase-client.js';
-import { observeAuth, getCurrentProfile } from '../firebase/auth.js';
+import { observeAuth, getCurrentProfile, hasCurrentLegalAcceptance } from '../firebase/auth.js';
 import { ROLES } from '../firebase/constants.js';
 import { BUYER_TELEGRAM_URL } from '../firebase/firebase-config.js';
 import { saveMyDetails } from '../firebase/profile-edits.js';
@@ -15,6 +15,13 @@ function redirect(profile) {
 function setRow(id, value) {
   const el = document.getElementById(id);
   if (el) el.textContent = value || '—';
+}
+
+function showDashboardError(message) {
+  const box = document.getElementById('dashboardError');
+  if (!box) return;
+  box.textContent = message || '';
+  box.classList.toggle('show', Boolean(message));
 }
 
 // Module scripts evaluate after the document is parsed, but a dependency's
@@ -51,6 +58,7 @@ onReady(async () => {
       if (!user) return window.location.replace('login.html');
       const profile = await getCurrentProfile(services);
       if (!profile) return window.location.replace('login.html');
+      if (!hasCurrentLegalAcceptance(profile)) return window.location.replace('accept-terms.html');
       if (profile.role !== ROLES.BUYER) return redirect(profile);
       setRow('userName', (profile.name || 'there').split(' ')[0]);
       setRow('rowName', profile.name);
@@ -60,6 +68,7 @@ onReady(async () => {
       if (editName) editName.value = profile.name || '';
       if (editPhone) editPhone.value = profile.phone || '';
       if (editAddress) editAddress.value = profile.address || '';
+
     });
 
     editBtn?.addEventListener('click', async () => {
@@ -72,7 +81,6 @@ onReady(async () => {
         await saveMyDetails({
           ...services,
           uid: user.uid,
-          role: ROLES.BUYER,
           changes: {
             name: editName.value,
             phone: editPhone.value,
@@ -98,6 +106,6 @@ onReady(async () => {
     });
   } catch (error) {
     console.error(error);
-    document.getElementById('dashboardError')?.classList.add('show');
+    showDashboardError(error && error.message ? error.message : 'Firebase is not connected yet.');
   }
 });

@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/styles.css">
+<link rel="stylesheet" href="assets/css/ask-tasara.css">
 </head>
 <body data-page="about">
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -51,7 +52,6 @@
   <!-- HERO -->
   <section class="page-hero">
     <div class="photo-frame" aria-hidden="true">
-      <div class="frame-bg" style="background-image:url('assets/photos/hero-3.webp')"></div>
       <img class="frame-fg" src="assets/photos/hero-3.webp" alt="">
     </div>
     <div class="wrap">
@@ -67,9 +67,9 @@
         <h2 class="section-title">A record of your work that stays with you.</h2>
       </div>
       <div class="about-copy reveal">
-        <p>Across Africa, a huge amount of real work and trade happens every day — people selling goods, offering services, running small businesses — but very little of it gets recorded, recognized, or rewarded in any lasting way.</p>
-        <p>TASARA exists to fix that. It gives everyday traders, sellers, and skilled workers an identity within a trusted network — so their work gets seen, tracked, and valued over time.</p>
-        <p>It's not a bank, and it's not a cryptocurrency. You still get paid the same way you always have. TASARA is the layer underneath that — the part that remembers who you are, what you've done, and makes sure that counts for something.</p>
+        <p>Across Africa, people sell goods, offer services and run businesses every day, often without the formal systems that help them build a recognised economic identity.</p>
+        <p>TASARA is being built as a governed network for participation, Merchant Stewardship and internal Omni wallet activity. The current release gives members an account, provides an Administrator-reviewed Merchant Steward application process and records supported Omni allocations and transfers.</p>
+        <p>The current release does not yet record independent goods-and-services deals or deliveries arranged outside the platform. Our wider ambition is to make economic participation easier to recognise over time, but public trade records and marketplace tools must not be assumed to be live today.</p>
       </div>
     </div>
   </section>
@@ -88,7 +88,16 @@
             <span class="faq-icon">+</span>
           </button>
           <div class="faq-answer">
-            <p>No. TASARA doesn't replace the Naira or any national currency. You pay for goods and services in your local currency as normal. Omni is an internal receipt and voucher system used only within the TASARA network — not a tradable public asset.</p>
+            <p>No. Omni is not a financial instrument. It is a TASARA network-only coin and may be used and transferred only within the TASARA network through supported wallet functions. It cannot be sent to an external wallet or used outside TASARA. It is not national currency, legal tender, an investment, a bank deposit or a publicly traded asset. One Omni is divided into 1,000 subunits (0.001 Omni per subunit), and the wallet supports transfers down to 0.001 Omni.</p>
+          </div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-question" aria-expanded="false">
+            <span>What is Omni, and what is a unit?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>Omni is the coin used within TASARA. It is not a financial instrument and can only be used or transferred within the TASARA network. A unit is a smaller denomination of an Omni coin, not a separate coin. One Omni is divided into 1,000 units, so 0.001 Omni is one unit. The wallet accepts transfers down to 0.001 Omni, with no more than three decimal places.</p>
           </div>
         </div>
         <div class="faq-item">
@@ -97,7 +106,7 @@
             <span class="faq-icon">+</span>
           </button>
           <div class="faq-answer">
-            <p>Signing up as a System Participant is free. Becoming a Merchant Steward involves a Liquidity Stake tied to your chosen tier — it funds your initial Omni issuance and registers you as a vested participant.</p>
+            <p>Signing up as a System Participant is free. Becoming a Merchant Steward involves a Liquidity Stake tied to your chosen tier, which registers you as a vested participant. Omni reaches a member's wallet only through an explicit Administrator allocation or a transfer from another member — never automatically with a tier.</p>
           </div>
         </div>
         <div class="faq-item">
@@ -106,7 +115,7 @@
             <span class="faq-icon">+</span>
           </button>
           <div class="faq-answer">
-            <p>TASARA is not a marketplace. It doesn't facilitate transactions between buyers and sellers. Instead, it records and validates the transactions that already happen — giving them a persistent identity and track record within the network.</p>
+            <p>TASARA is not currently a public marketplace. This release does not provide a Merchant Steward directory, public product listings, booking or a Book / Request workflow. It provides member accounts, an Administrator-reviewed Merchant Steward application process and an internal Omni wallet for eligible members. The wallet records Omni activity; it does not verify goods or services arranged independently outside TASARA.</p>
           </div>
         </div>
       </div>
@@ -115,7 +124,6 @@
 
   <!-- CHAPTER 04 — TASARA to the World -->
   <section class="image-chapter major photo-frame">
-    <div class="frame-bg" style="background-image:url('assets/photos/tasara-to-the-world.webp')"></div>
     <img class="frame-fg" src="assets/photos/tasara-to-the-world.webp" alt="TASARA to the world — local trade connecting to Europe, the Middle East, Asia, Australia and North America" loading="lazy">
     <div class="frame-scrim" aria-hidden="true"></div>
   </section>
@@ -184,7 +192,7 @@
         <a class="contact-card" href="https://t.me/TasaraHub" target="_blank" rel="noopener">
           <div class="c-kicker">Telegram</div>
           <div class="c-title">@TasaraHub</div>
-          <div class="c-sub">Community &amp; marketplace discussion</div>
+          <div class="c-sub">Community discussion</div>
         </a>
       </div>
     </div>
@@ -192,9 +200,6 @@
 
 </main>
 
-<a class="float-community" href="https://t.me/TasaraHub" target="_blank" rel="noopener" aria-label="Join TASARA community on Telegram">
-  <span class="dot-live"></span> Join the community
-</a>
 
 <footer class="simple-footer wrap">
   TASARA is an initiative and trademark of Iron Mint Stewardship Ltd (RC 9380856). &nbsp;·&nbsp;
@@ -207,5 +212,6 @@
 </footer>
 
 <script src="assets/js/main.js" defer></script>
+<script type="module" src="assets/js/ask-tasara.js"></script>
 </body>
 </html>

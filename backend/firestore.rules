@@ -10,54 +10,68 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // Sensitive member data and administrator operations are available only
+    // after the member has accepted the currently published legal documents.
+    // users/{uid} self-read remains open before acceptance so the login flow
+    // can route legacy members to accept-terms.html.
+    function hasCurrentLegalAcceptance(uid) {
+      let profile = get(/databases/$(database)/documents/users/$(uid)).data;
+      return profile.termsAccepted == true
+        && profile.termsVersion == '2026-12-10'
+        && profile.privacyPolicyAccepted == true
+        && profile.privacyPolicyVersion == '2026-12-07'
+        && profile.omniUseAcknowledged == true
+        && profile.omniUsePolicyVersion == '2026-12-10';
+    }
+
+    // -------------------------------------------------------------------
+    // Single source of administrative truth.
+    //
+    // An administrator must carry BOTH the admin custom claim AND the live
+    // users/{uid}.role == 'admin' record. Demoting a user (clearing the role
+    // document, or the claim) revokes Firestore admin access immediately,
+    // even while an older ID token still carries the claim. This mirrors the
+    // /api/v1 API gate exactly, so the two can never disagree.
+    // -------------------------------------------------------------------
     function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
+      return signedIn()
+        && request.auth.token.admin == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        && hasCurrentLegalAcceptance(request.auth.uid);
+    }
+
+    // A blocked account keeps its records but can no longer edit them. The status is written only by
+    // the server (api/v1/admin-block-account); no client rule below lets it be changed.
+    function isOpen(uid) {
+      return !(get(/databases/$(database)/documents/users/$(uid)).data.get('accountStatus', 'active') in ['blocked', 'closed']);
     }
 
     function currentUserRole(uid) {
       return get(/databases/$(database)/documents/users/$(uid)).data.role;
     }
 
-    function afterUserRole(uid) {
-      return getAfter(/databases/$(database)/documents/users/$(uid)).data.role;
-    }
-
-    function validSellerTier(tier) {
-      return tier is int && tier in [1, 2, 3, 4];
-    }
-
-    // Account numbers are issued from counters/accounts at registration.
+    // New account codes are random, immutable registry entries. The counters rule remains closed for legacy data.
     // They are never editable afterwards, so they stay a reliable identifier.
-    function validAccountNumber(value) {
-      return value is int && value >= 1;
-    }
-
-    function validProfileCreate(data, role) {
-      return data.keys().hasOnly(['name', 'email', 'phone', 'address', 'role', 'accountNumber', 'createdAt', 'updatedAt'])
-        && data.name is string
-        && data.email is string
-        && data.phone is string
-        && data.address is string
-        && data.role == role
-        && validAccountNumber(data.accountNumber);
-    }
 
     match /users/{uid} {
       allow read: if isSelf(uid) || isAdmin();
 
-      // Public registration can create only buyer or seller accounts.
-      // The admin account is provisioned with the Admin SDK and cannot be created from the browser.
-      allow create: if isSelf(uid)
-        && (
-          validProfileCreate(request.resource.data, 'buyer')
-          || validProfileCreate(request.resource.data, 'seller')
-        );
+      // All new registration is finalised by /api/v1/register-account using
+      // the Admin SDK. That endpoint enforces 18+ eligibility, records the
+      // current Terms/Privacy versions and Omni acknowledgement, and allocates
+      // the account number in one trusted transaction. Browser profile writes
+      // are deliberately disabled so these checks cannot be bypassed.
+      allow create: if false;
 
-      // A user can edit basic profile details, but never their role or account number.
-      // An admin can correct the record, but never the role (identity split lives in the
-      // role collections) or the account number (stable identifier).
+      // A buyer or administrator can edit basic profile details, but never their role or account
+      // number. Sellers cannot: their edits go through the server so they return to review. An admin
+      // can correct any record, but never the role (identity split lives in the role collections)
+      // or the account number (stable identifier).
       allow update: if (
           isSelf(uid)
+          && hasCurrentLegalAcceptance(uid)
+          && isOpen(uid)
+          && resource.data.role != 'seller'
           && resource.data.role == request.resource.data.role
           && request.resource.data.accountNumber == resource.data.accountNumber
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -68,29 +82,28 @@ service cloud.firestore {
           isAdmin()
           && resource.data.role == request.resource.data.role
           && request.resource.data.accountNumber == resource.data.accountNumber
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'phone', 'address', 'updatedAt'
+          ])
         );
 
-      // Administrator removal from the dashboard. The sign-in account itself is
-      // removed separately with the Admin SDK.
-      allow delete: if isAdmin();
+      // Records are never deleted, not even by an administrator. A member is blocked through
+      // POST /api/v1/admin-block-account (Admin SDK), which keeps the profile on file.
+      allow delete: if false;
     }
 
     match /buyers/{uid} {
-      allow read: if isSelf(uid) || isAdmin();
+      allow read: if (isSelf(uid) && hasCurrentLegalAcceptance(uid)) || isAdmin();
 
-      // Buyer registration is atomic with users/{uid}; getAfter() validates the resulting role.
-      allow create: if isSelf(uid)
-        && afterUserRole(uid) == 'buyer'
-        && request.resource.data.keys().hasOnly([
-          'name', 'email', 'phone', 'address', 'accountNumber', 'createdAt', 'updatedAt'
-        ])
-        && !request.resource.data.keys().hasAny(['tier', 'status'])
-        && validAccountNumber(request.resource.data.accountNumber);
+      // Buyer profile creation is server-only; see register-account API.
+      allow create: if false;
 
       // A buyer can edit their own basic details (never role, account number, or email).
       // An admin can correct the record but never the account number.
       allow update: if (
           isSelf(uid)
+          && hasCurrentLegalAcceptance(uid)
+          && isOpen(uid)
           && currentUserRole(uid) == 'buyer'
           && request.resource.data.accountNumber == resource.data.accountNumber
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -100,90 +113,82 @@ service cloud.firestore {
         || (
           isAdmin()
           && request.resource.data.accountNumber == resource.data.accountNumber
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'email', 'phone', 'address', 'updatedAt'
+          ])
         );
 
-      allow delete: if isAdmin();
+      // Records are never deleted (see users).
+      allow delete: if false;
     }
 
     match /sellers/{uid} {
-      allow read: if isSelf(uid) || isAdmin();
+      allow read: if (isSelf(uid) && hasCurrentLegalAcceptance(uid)) || isAdmin();
 
-      // Seller registration is atomic with users/{uid}; the seller starts pending.
-      allow create: if isSelf(uid)
-        && afterUserRole(uid) == 'seller'
-        && request.resource.data.keys().hasOnly([
-          'name', 'email', 'phone', 'address',
-          'businessName', 'businessLocation', 'tier', 'status',
-          'accountNumber',
-          'governmentIdPath', 'governmentIdName', 'governmentIdType',
-          'createdAt', 'updatedAt'
-        ])
-        && validSellerTier(request.resource.data.tier)
-        && validAccountNumber(request.resource.data.accountNumber)
-        && request.resource.data.status == 'pending'
-        && request.resource.data.governmentIdPath is string
-        && request.resource.data.governmentIdName is string
-        && request.resource.data.governmentIdType is string;
+      // Seller profile creation is server-only; see register-account API.
+      allow create: if false;
 
-      // Seller can maintain submitted details. They cannot self-approve, change the
-      // tier, change the account number, or alter Administrator review fields.
-      // Status semantics (re-approval requirement, backward-compatible with the
-      // live site's older client):
-      //   - An APPROVED seller's self-write must re-pend (details change -> review).
-      //   - A pending/rejected seller may keep the current status (the live site's
-      //     document re-upload flow writes no status) or explicitly re-pend.
-      // Self-approval and self-rejection stay impossible in every state.
-      allow update: if (
-          isAdmin()
-          && request.resource.data.accountNumber == resource.data.accountNumber
-        )
-        || (
-          isSelf(uid)
-          && currentUserRole(uid) == 'seller'
-          && request.resource.data.tier == resource.data.tier
-          && request.resource.data.accountNumber == resource.data.accountNumber
-          && (
-            (resource.data.status == 'approved' && request.resource.data.status == 'pending')
-            || (resource.data.status != 'approved'
-                && (request.resource.data.status == resource.data.status
-                    || request.resource.data.status == 'pending'))
-          )
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'name', 'phone', 'address',
-            'businessName', 'businessLocation',
-            'governmentIdPath', 'governmentIdName', 'governmentIdType',
-            'status', 'updatedAt'
-          ])
-          && (
-            resource.data.status != 'approved'
-            || !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-              'governmentIdPath', 'governmentIdName', 'governmentIdType'
-            ])
-          )
-        );
+      // Sellers never write their own record. Edits go through POST /api/v1/seller-details and ID
+      // uploads through api/tdoc-upload (Admin SDK): every real change returns the account to
+      // pending in the same transaction, so administrators always see it. An administrator can
+      // correct the record or change the tier, but never the account number.
+      allow update: if isAdmin()
+        && request.resource.data.accountNumber == resource.data.accountNumber
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'email', 'phone', 'address', 'businessName', 'businessLocation', 'tier', 'updatedAt'
+        ]);
 
-      allow delete: if isAdmin();
+      // Records are never deleted (see users).
+      allow delete: if false;
+
+      // Every government-ID upload is kept. Written only by api/tdoc-upload; read by administrators
+      // only, so a seller never sees anything beyond their current ID.
+      match /governmentIds/{versionId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
     }
 
-    // Sequential account numbers, issued at registration.
-    // A signed-in client may read the counter to reserve a number, but may only
-    // ever move it forward by exactly one and may never reset or delete it.
-    // Note the deliberate trade-off: an authenticated client can advance the
-    // counter without completing a registration, which would leave a gap in the
-    // sequence. That is accepted here; see the plan document.
-    match /counters/accounts {
-      allow get: if signedIn();
-      allow list: if false;
+    // Account numbers and counters are written only by the Admin SDK
+    // registration service. The registry remains immutable after issuance.
+    match /accountNumbers/{number} {
+      allow read, write: if false;
+    }
 
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['last'])
-        && request.resource.data.last == 1;
+    match /counters/{counterId} {
+      allow read, write: if false;
+    }
 
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
-        && request.resource.data.last == resource.data.last + 1;
+    // Email notifications are server-owned durable outbox jobs. No browser,
+    // including an administrator browser, can create or inspect them.
+    match /emailOutbox/{jobId} {
+      allow read, write: if false;
+    }
 
-      allow delete: if false;
+    match /legalAcceptanceLogs/{eventId} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Economy (wallet) collections — closed-economy financial records.
+    // The browser NEVER reads or writes these directly: all wallet access
+    // goes through the authenticated /api/v1 backend, which uses the Admin
+    // SDK (the Admin SDK bypasses these rules; API authorisation and IAM
+    // protect the server side). These explicit rules document the intent and
+    // keep a future rule edit from accidentally exposing financial data.
+    // The trailing catch-all deny below remains the default.
+    // ---------------------------------------------------------------------
+    match /economyConfig/{document} {
+      allow read, write: if false;
+    }
+    match /wallets/{walletId} {
+      allow read, write: if false;
+    }
+    match /transactions/{transactionId} {
+      allow read, write: if false;
+    }
+    match /auditLogs/{auditId} {
+      allow read, write: if false;
     }
 
     match /{document=**} {

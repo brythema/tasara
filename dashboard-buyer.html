@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/styles.css">
+<link rel="stylesheet" href="assets/css/wallet.css">
+<link rel="stylesheet" href="assets/css/ask-tasara.css">
 </head>
 <body data-page="dashboard-buyer">
 
@@ -22,7 +24,6 @@
 
 <section class="admin-hero">
   <div class="photo-frame" aria-hidden="true">
-    <div class="frame-bg" style="background-image:url('assets/photos/hero-3.webp')"></div>
     <img class="frame-fg" src="assets/photos/hero-3.webp" alt="">
   </div>
   <div class="admin-hero-copy wrap">
@@ -67,13 +68,19 @@
       <div class="helper" id="editDetailsNote" style="margin-top:10px;"></div>
     </div>
 
-    <div class="dash-card">
-      <h3>Omni &amp; activity</h3>
-      <div class="dash-row"><span>Omni balance</span><span>0 Omni</span></div>
-      <div class="dash-row"><span>Requests submitted</span><span>0</span></div>
-      <div class="dash-row"><span>Merchant Stewards contacted</span><span>0</span></div>
-      <p class="helper" style="margin-top:12px;">Once you submit your first request through the Directory, it'll appear here.</p>
-    </div>
+    <div class="error-banner" id="dashboardError"></div>
+
+    <a class="dash-wallet-launch" href="wallet.html" aria-label="Open your Omni wallet">
+      <div class="dash-wallet-launch-top">
+        <img class="dash-wallet-launch-icon" src="assets/img/omni-mark.webp" width="48" height="48" alt="" aria-hidden="true">
+        <span class="dash-wallet-launch-tag">MEMBER WALLET</span>
+      </div>
+      <div class="dash-wallet-launch-copy">
+        <h3>Omni wallet</h3>
+        <p>View your Omni balance, send and receive Omni, and review your transaction history. Omni can be used and transferred only within TASARA.</p>
+      </div>
+      <div class="dash-wallet-launch-bottom"><span>Open wallet</span><span aria-hidden="true">→</span></div>
+    </a>
   </div>
 
   <div class="community-cta-wrap">
@@ -91,6 +98,7 @@
 </footer>
 
 <script src="assets/js/main.js" defer></script>
+<script type="module" src="assets/js/ask-tasara.js"></script>
 <script type="module" src="assets/js/pages/dashboard-buyer.js"></script>
 </body>
 </html>

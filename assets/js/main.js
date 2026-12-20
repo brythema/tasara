@@ -1,8 +1,4 @@
-/* ============================================================
-   TASARA — shared site behavior
-   Presentation only: navigation, reveal effects, FAQ, transitions,
-   and the shared logout control. Firebase page logic lives separately.
-   ============================================================ */
+/* Shared site navigation and presentation behavior. */
 
 (function () {
   let isTransitioning = false;
@@ -20,7 +16,7 @@
 
   document.addEventListener('click', function (event) {
     const link = event.target.closest?.('a[href]');
-    if (!link) return;
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
     const href = link.getAttribute('href');
     if (href && !href.startsWith('http') && !href.startsWith('#') && !href.startsWith('mailto:') && !href.startsWith('tel:')) {
       event.preventDefault();

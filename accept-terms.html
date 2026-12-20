@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Review and accept TASARA policies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="accept-terms">
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="TASARA"><span class="brand-word">TASARA</span></a>
+    <button type="button" class="topbar-link" id="acceptSignOut" style="border:0;background:none;cursor:pointer;">Sign out</button>
+  </div>
+</header>
+<main class="auth-shell wrap page-content" style="max-width:900px;grid-template-columns:1fr;">
+  <section class="auth-col" style="max-width:760px;margin:0 auto;width:100%;">
+    <div class="eyebrow">Required account update</div>
+    <h1 class="auth-title">Please review and accept the current TASARA policies.</h1>
+    <p class="auth-sub">Before you continue to your dashboard, TASARA needs your recorded acceptance of the current Terms of Service, Privacy Policy and Omni use restrictions (version 2026-12-10).</p>
+    <div class="card" style="margin-top:24px;">
+      <!-- Shown only when the profile has no contact details on file. Each field stays hidden unless
+           that detail is the one missing. Plain wrappers: .field sets display, so it must not carry `hidden`. -->
+      <div id="acceptDetails" hidden>
+        <div class="card-kicker">Account details</div>
+        <h2 style="font-size:1.25rem;">Complete your account details</h2>
+        <p class="helper" style="margin-bottom:16px;">Some contact details are missing from this account. Provide them once to continue; you can keep them up to date later from your dashboard.</p>
+        <div id="acceptNameField" hidden>
+          <div class="field">
+            <label for="acceptName">Full name <span class="req">*</span></label>
+            <input type="text" id="acceptName" autocomplete="name" maxlength="160" placeholder="e.g. Amara Okafor">
+          </div>
+        </div>
+        <div id="acceptPhoneField" hidden>
+          <div class="field">
+            <label for="acceptPhone">Phone number <span class="req">*</span></label>
+            <input type="tel" id="acceptPhone" autocomplete="tel" maxlength="40" placeholder="+234 800 000 0000">
+          </div>
+        </div>
+        <div id="acceptAddressField" hidden>
+          <div class="field">
+            <label for="acceptAddress">House address <span class="req">*</span></label>
+            <input type="text" id="acceptAddress" autocomplete="street-address" maxlength="240" placeholder="Street, city, state">
+          </div>
+        </div>
+      </div>
+      <div class="card-kicker">Account eligibility</div>
+      <h2 style="font-size:1.25rem;">Confirm your date of birth</h2>
+      <p class="helper">TASARA accounts are available only to people aged 18 or older. If a date of birth is already recorded on your account, it is shown below and cannot be changed here.</p>
+      <div class="field">
+        <label for="acceptDob">Date of birth <span class="req">*</span></label>
+        <input type="date" id="acceptDob" required autocomplete="bday">
+      </div>
+      <div class="legal-acceptance" aria-label="Required legal acceptance">
+        <label class="legal-check"><input type="checkbox" id="acceptTermsCheck" required><span>I have read and agree to the <a href="assets/docs/terms-of-service.pdf" target="_blank" rel="noopener">TASARA Terms of Service</a> (version 2026-12-10).</span></label>
+        <label class="legal-check"><input type="checkbox" id="acceptPrivacyCheck" required><span>I have read and acknowledge the <a href="assets/docs/privacy-policy.pdf" target="_blank" rel="noopener">TASARA Privacy Policy</a> (version 2026-12-07).</span></label>
+        <label class="legal-check"><input type="checkbox" id="acceptOmniCheck" required><span>I understand that <strong>Omni is not a financial instrument</strong>. Omni is a TASARA network-only coin that may be used and transferred only within TASARA through supported platform functions. It cannot be used, transferred, redeemed, exchanged or represented as spendable outside the TASARA network.</span></label>
+        <label class="legal-check"><input type="checkbox" id="acceptAgeCheck" required><span>I confirm that I am at least 18 years old and that the date of birth supplied above is accurate.</span></label>
+      </div>
+      <div class="error-banner" id="acceptError" role="alert" aria-live="polite"></div>
+      <div class="success-banner" id="acceptSuccess" role="status" aria-live="polite" hidden></div>
+      <button type="button" class="btn btn-primary" id="acceptSubmit" style="margin-top:20px;width:100%;">Accept and continue</button>
+      <p class="helper" style="margin-top:14px;">Your acceptance is recorded against your TASARA account with the policy versions and server timestamp. You can contact TASARA Support if you need help or believe your account details are incorrect.</p>
+    </div>
+  </section>
+</main>
+<footer class="simple-footer wrap">TASARA is an initiative and trademark of Iron Mint Stewardship Ltd (RC 9380856). · Engineered by <a href="https://www.eee3.com.ng" target="_blank" rel="noopener">E³</a></footer>
+<script type="module" src="assets/js/pages/accept-terms.js"></script>
+</body>
+</html>

@@ -1,6 +1,5 @@
 import { getFirebaseServices } from '../firebase/firebase-client.js';
 import { getUserFriendlyAuthError, registerBuyer, registerSeller } from '../firebase/auth.js';
-import { uploadSellerGovernmentId } from '../firebase/seller-documents.js';
 import { SELLER_TIERS, getSellerTier } from '../firebase/tiers.js';
 
 function showError(box, message) {
@@ -35,6 +34,17 @@ onReady(async () => {
   const stageSub = document.getElementById('stageSub');
   const loopCaption = document.getElementById('loopCaption');
 
+  // Match the authoritative backend's Africa/Lagos calendar date so users
+  // travelling or browsing in another timezone are not rejected early/late.
+  const lagosParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date());
+  const lagosDate = Object.fromEntries(lagosParts.map(part => [part.type, part.value]));
+  const ageCutoff = new Date(Date.UTC(Number(lagosDate.year) - 18, Number(lagosDate.month) - 1, Number(lagosDate.day)));
+  const latestEligibleDate = `${ageCutoff.getUTCFullYear()}-${String(ageCutoff.getUTCMonth() + 1).padStart(2, '0')}-${String(ageCutoff.getUTCDate()).padStart(2, '0')}`;
+  ['bDob', 'sDob'].forEach(id => { const input = document.getElementById(id); if (input) input.max = latestEligibleDate; });
+  const isAdultDate = value => Boolean(value && value <= latestEligibleDate);
+
   function showBuyer() {
     tabBuyer.classList.add('active');
     tabBuyer.setAttribute('aria-selected', 'true');
@@ -55,7 +65,7 @@ onReady(async () => {
     sellerPanel.style.display = 'block';
     buyerPanel.style.display = 'none';
     stageTitle.textContent = 'Become a Merchant Steward';
-    stageSub.textContent = 'Register your business, choose your seller tier, upload your ID, and submit for Administrator approval.';
+    stageSub.textContent = 'Register your business, choose your seller tier, confirm your email, upload your ID, and submit for Administrator approval.';
     loopCaption.innerHTML = 'Every Merchant Steward is reviewed before access is granted — <b>your standing is verified, not assumed.</b>';
   }
 
@@ -73,7 +83,7 @@ onReady(async () => {
           <div class="tier-num">Tier ${tier.id}</div>
           <div class="tier-name">${tier.name}</div>
           <div class="tier-simple">${tier.label}</div>
-          <div class="tier-stats"><span><b>${tier.stakeDisplay}</b> stake</span><span><b>${tier.omniDisplay}</b> Omni</span></div>
+          <div class="tier-stats"><span><b>${tier.stakeDisplay}</b> stake</span></div>
           <div class="tier-scope">${tier.scope}</div>
         </div>
       </label>
@@ -94,6 +104,8 @@ onReady(async () => {
     event.preventDefault();
     clearError(buyerError);
     if (!services) return showError(buyerError, 'Firebase is not connected yet. Add the Firebase web configuration first.');
+    if (!isAdultDate(document.getElementById('bDob').value)) return showError(buyerError, 'You must be at least 18 years old to register.');
+    if (!document.getElementById('bTerms').checked || !document.getElementById('bPrivacy').checked || !document.getElementById('bOmni').checked) return showError(buyerError, 'Please accept the TASARA Terms, acknowledge the Privacy Policy, and accept the Omni network-use restriction.');
     const button = buyerForm.querySelector('button[type="submit"]');
     setBusy(button, true, 'Creating account…');
     try {
@@ -103,7 +115,11 @@ onReady(async () => {
         email: document.getElementById('bEmail').value,
         phone: document.getElementById('bPhone').value,
         address: document.getElementById('bAddress').value,
-        password: document.getElementById('bPassword').value
+        password: document.getElementById('bPassword').value,
+        dateOfBirth: document.getElementById('bDob').value,
+        termsAccepted: document.getElementById('bTerms').checked,
+        privacyAccepted: document.getElementById('bPrivacy').checked,
+        omniAcknowledged: document.getElementById('bOmni').checked
       });
       window.location.replace('dashboard-buyer.html');
     } catch (error) {
@@ -119,10 +135,6 @@ onReady(async () => {
   const stepNext = document.getElementById('stepNext');
   const stepSubmit = document.getElementById('stepSubmit');
   const sellerError = document.getElementById('sellerError');
-  const idUpload = document.getElementById('idUpload');
-  const uploadBox = document.getElementById('uploadBox');
-  const uploadText = document.getElementById('uploadText');
-  const uploadFilename = document.getElementById('uploadFilename');
   const sellerForm = document.getElementById('sellerForm');
   const totalSteps = 3;
   const labels = { 1: 'Your details', 2: 'Choose your tier', 3: 'Verification' };
@@ -135,6 +147,9 @@ onReady(async () => {
     stepBack.style.display = current === 1 ? 'none' : 'inline-flex';
     stepNext.style.display = current === totalSteps ? 'none' : 'inline-flex';
     stepSubmit.style.display = current === totalSteps ? 'inline-flex' : 'none';
+    const legalBlock = document.getElementById('sellerLegalAcceptance');
+    if (legalBlock) legalBlock.style.display = current === totalSteps ? 'grid' : 'none';
+    ['sTerms', 'sPrivacy', 'sOmni'].forEach(id => { const check = document.getElementById(id); if (check) check.required = current === totalSteps; });
     clearError(sellerError);
   }
 
@@ -145,9 +160,12 @@ onReady(async () => {
     for (const input of inputs) {
       if (input.type === 'radio') {
         if (!panel.querySelector(`input[name="${input.name}"]:checked`)) return false;
+      } else if (input.type === 'checkbox') {
+        if (!input.checked) return false;
       } else if (!input.value.trim()) return false;
     }
     if (current === 1) {
+      if (!isAdultDate(document.getElementById('sDob').value)) return false;
       const pass = document.getElementById('sPassword').value;
       const confirm = document.getElementById('sPasswordConfirm').value;
       if (pass.length < 8 || confirm.length < 8 || pass !== confirm) return false;
@@ -165,13 +183,6 @@ onReady(async () => {
   });
   stepBack?.addEventListener('click', () => { current = Math.max(1, current - 1); renderStep(); });
 
-  idUpload?.addEventListener('change', () => {
-    if (!idUpload.files.length) return;
-    uploadBox.classList.add('has-file');
-    uploadText.textContent = 'File ready — tap to replace';
-    uploadFilename.textContent = idUpload.files[0].name;
-  });
-
   sellerForm?.addEventListener('submit', async event => {
     event.preventDefault();
     if (current !== totalSteps) {
@@ -180,36 +191,38 @@ onReady(async () => {
       renderStep();
       return;
     }
-    if (!validateStep()) { showError(sellerError, 'Please complete all three steps.'); return; }
+    if (!validateStep()) { showError(sellerError, current === 3 ? 'Please tick all three required acknowledgements.' : 'Please complete all three steps.'); return; }
+    if (!isAdultDate(document.getElementById('sDob').value)) { showError(sellerError, 'You must be at least 18 years old to apply.'); return; }
+    if (!document.getElementById('sTerms').checked || !document.getElementById('sPrivacy').checked || !document.getElementById('sOmni').checked) { showError(sellerError, 'Please accept the TASARA Terms, acknowledge the Privacy Policy, and accept the Omni network-use restriction.'); return; }
     if (!services) { showError(sellerError, 'Firebase is not connected yet. Add the Firebase web configuration first.'); return; }
 
-    const tier = getSellerTier(document.querySelector('input[name="tier"]:checked')?.value);
-    const file = idUpload?.files?.[0];
+    let tier;
+    try {
+      tier = getSellerTier(document.querySelector('input[name="tier"]:checked')?.value);
+    } catch (_) {
+      showError(sellerError, 'Please choose a valid seller tier.');
+      return;
+    }
     const button = stepSubmit;
     clearError(sellerError);
     setBusy(button, true, 'Submitting…');
 
     try {
-      const authUser = await registerSeller({
+      await registerSeller({
           ...services,
           name: document.getElementById('sName').value,
           email: document.getElementById('sEmail').value,
           phone: document.getElementById('sPhone').value,
           address: document.getElementById('sAddress').value,
+          dateOfBirth: document.getElementById('sDob').value,
+          termsAccepted: document.getElementById('sTerms').checked,
+          privacyAccepted: document.getElementById('sPrivacy').checked,
+          omniAcknowledged: document.getElementById('sOmni').checked,
           businessName: document.getElementById('sBizName').value,
           businessLocation: document.getElementById('sBizLocation').value,
           tier: tier.id,
           password: document.getElementById('sPassword').value
       });
-
-      try {
-        await uploadSellerGovernmentId({ ...services, uid: authUser.uid, file });
-      } catch (uploadError) {
-        showError(sellerError, `Your seller account was created, but the ID upload did not complete. Sign in to your seller dashboard and retry the upload. ${getUserFriendlyAuthError(uploadError)}`);
-        setBusy(button, false);
-        setTimeout(() => window.location.replace('dashboard-seller.html'), 1200);
-        return;
-      }
 
       window.location.replace('dashboard-seller.html');
     } catch (error) {

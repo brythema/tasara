@@ -2,8 +2,8 @@
 // The values live in firebase-config.json (same folder) and are fetched at
 // runtime, keeping configuration data out of application code.
 // Firebase web config values are identifiers, not service-account secrets —
-// access control is enforced by the Firestore/Storage security rules and the
-// project's authorized domains.
+// access control is enforced by Firestore security rules and the project's
+// authorized domains. Government-ID documents use private Vercel Blob storage.
 let config = {};
 
 try {
@@ -18,9 +18,8 @@ export const firebaseConfig = Object.freeze(config);
 
 export const BUYER_TELEGRAM_URL = 'https://t.me/+M-99MJ2dLwk3Yjg0';
 export const SELLER_TELEGRAM_URL = 'https://t.me/+_2-rJSa02_kyNGJk';
-export const COMMUNITY_TELEGRAM_URL = 'https://t.me/TasaraHub';
 
-const REQUIRED_KEYS = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+const REQUIRED_KEYS = ['apiKey', 'authDomain', 'projectId', 'messagingSenderId', 'appId'];
 
 export function isFirebaseConfigured() {
   return REQUIRED_KEYS.every(key => {

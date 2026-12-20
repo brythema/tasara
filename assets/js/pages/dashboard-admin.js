@@ -1,16 +1,22 @@
-﻿/* ============================================================
+/* ============================================================
    TASARA admin register - live data binding
    Fed by Firestore through the sibling firebase modules.
    Presentation, ids and class names are unchanged from the
    approved design; only the data source changed.
    ============================================================ */
+import { collection, getDocs, orderBy, query } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { getFirebaseServices } from '../firebase/firebase-client.js';
-import { getCurrentProfile, observeAuth } from '../firebase/auth.js';
+import { getCurrentProfile, hasCurrentLegalAcceptance, observeAuth } from '../firebase/auth.js';
 import { ROLES, SELLER_STATUSES, formatAccountNumber } from '../firebase/constants.js';
-import { observeBuyers, observeSellers, decideSeller, deleteAccount } from '../firebase/admin.js';
-import { saveSellerGovernmentId, getSellerGovernmentIdDownloadUrl } from '../firebase/seller-documents.js';
+import { observeBuyers, observeSellers, loadMoreBuyers, loadMoreSellers, decideSeller } from '../firebase/admin.js';
+import { saveSellerGovernmentId, fetchSellerDocumentObjectUrl } from '../firebase/seller-documents.js';
 import { saveRecordDetails } from '../firebase/profile-edits.js';
 import { getSellerTier } from '../firebase/tiers.js';
+import {
+  getAdminSupply,
+  adminBlockAccount
+} from '../economy/economy-api.js';
+import { formatOmni as fmtOmni } from '../economy/wallet-core.js';
 
 /* ---------- small helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -34,7 +40,10 @@ function fmtDateTime(value) {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' +
          d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
+const isOpen = r => r.accountStatus !== 'blocked' && r.accountStatus !== 'closed';
+
 function statusInfo(r) {
+  if (!isOpen(r)) return { cls: 'decision-buyer', text: 'Blocked' };
   if (!isSeller(r)) return { cls: 'decision-approved', text: 'Active' };
   return { cls: 'decision-' + r.status, text: String(r.status || '').charAt(0).toUpperCase() + String(r.status || '').slice(1) };
 }
@@ -43,7 +52,7 @@ function statusInfo(r) {
 const state = { view: 'all', q: '', status: '', tier: '', sort: 'newest', recordId: null };
 let RECORDS = [];
 let services = null;
-let pendingDeleteId = null;
+let pendingBlockId = null;
 let lastFocus = null;
 let toastTimer = null;
 
@@ -56,7 +65,7 @@ const viewWord = () => state.view === 'all' ? 'accounts' : state.view === 'buyer
 const ICON = {
   eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
   download: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 20h16"/></svg>',
-  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>',
+  lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   back: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'
 };
 
@@ -75,25 +84,28 @@ function visible() {
   if (state.status) rows = rows.filter(r => isSeller(r) && r.status === state.status);
   if (state.tier) rows = rows.filter(r => isSeller(r) && String(r.tier) === state.tier);
 
-  return rows.slice().sort((a, b) => {
+  const sorted = rows.slice().sort((a, b) => {
     if (state.sort === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
     if (state.sort === 'newest') return byCreated(b, a);
     if (state.sort === 'oldest') return byCreated(a, b);
-    const an = Number(a.accountNumber), bn = Number(b.accountNumber);
-    if (Number.isFinite(an) && Number.isFinite(bn) && an !== bn) return an - bn;
-    return byCreated(a, b);
+    const byCode = String(a.accountNumber || '').localeCompare(String(b.accountNumber || ''));
+    return byCode || byCreated(a, b);
   });
+  return [...sorted.filter(isOpen), ...sorted.filter(r => !isOpen(r))];
 }
 
 /* ---------- stats ---------- */
 function renderStats() {
-  const sellers = RECORDS.filter(r => r._role === 'seller');
+  const open = RECORDS.filter(isOpen);
+  const sellers = open.filter(r => r._role === 'seller');
   const approved = sellers.filter(s => s.status === SELLER_STATUSES.APPROVED);
-  const omni = approved.reduce((n, s) => n + (tierOf(s) ? tierOf(s).omniIssued : 0), 0);
-  $('statTotal').textContent = RECORDS.length;
+  $('statTotal').textContent = open.length;
   $('statPending').textContent = sellers.filter(s => s.status === SELLER_STATUSES.PENDING).length;
   $('statApproved').textContent = approved.length;
-  $('statOmni').textContent = omni.toLocaleString('en-GB');
+  /* Omni in circulation comes from the posted ledger via the admin supply
+     API — a seller tier is NOT evidence of a financial allocation. */
+  $('statCirculating').textContent = economy.circulating === null ? '—' : fmtOmni(economy.circulating);
+  if ($('statTreasury')) $('statTreasury').textContent = economy.treasury === null ? '—' : fmtOmni(economy.treasury);
   $('cAll').textContent = RECORDS.length;
   $('cBuyers').textContent = countRole('buyer');
   $('cSellers').textContent = countRole('seller');
@@ -124,7 +136,9 @@ function rosterRow(r) {
     <div class="app-actions reg-actions">
       <button class="reg-icon" type="button" data-act="view" data-id="${esc(r.id)}" aria-label="Open record for ${esc(r.name)}" title="Open record">${ICON.eye}</button>
       <button class="reg-icon" type="button" data-act="download" data-id="${esc(r.id)}" aria-label="Download CSV for ${esc(r.name)}" title="Download CSV">${ICON.download}</button>
-      <button class="reg-icon danger" type="button" data-act="delete" data-id="${esc(r.id)}" aria-label="Delete ${esc(r.name)}" title="Delete account">${ICON.trash}</button>
+      ${isOpen(r)
+        ? `<button class="reg-icon danger" type="button" data-act="block" data-id="${esc(r.id)}" aria-label="Block account for ${esc(r.name)}" title="Block account">${ICON.lock}</button>`
+        : `<button class="reg-icon" type="button" data-act="unblock" data-id="${esc(r.id)}" aria-label="Unblock account for ${esc(r.name)}" title="Unblock account">${ICON.lock}</button>`}
     </div>
   </div>`;
 }
@@ -132,7 +146,9 @@ function renderRoster() {
   const rows = visible();
   const total = viewTotal();
   $('regBadge').textContent = rows.length;
-  $('rowCount').innerHTML = `Showing <b>${rows.length}</b> of <b>${total}</b> ${viewWord()}`;
+  const loadedTotal = BUYERS.length + SELLERS.length;
+  const pagingNote = buyerHasMore || sellerHasMore ? ` · ${loadedTotal.toLocaleString('en-GB')} loaded; older records available` : ` · ${loadedTotal.toLocaleString('en-GB')} loaded`;
+  $('rowCount').innerHTML = `Showing <b>${rows.length}</b> matching records from <b>${total}</b> loaded ${viewWord()}${pagingNote}`;
   const list = $('rosterList');
   if (rows.length) {
     $('rosterEmpty').style.display = 'none';
@@ -155,14 +171,14 @@ function renderRoster() {
 
 /* ---------- pending / decisions panels ---------- */
 function renderPending() {
-  const pending = RECORDS.filter(r => r._role === 'seller' && r.status === SELLER_STATUSES.PENDING).slice().sort(byCreated);
+  const pending = RECORDS.filter(r => isOpen(r) && r._role === 'seller' && r.status === SELLER_STATUSES.PENDING).slice().sort(byCreated);
   $('pendingBadge').textContent = pending.length;
   $('pendingEmpty').style.display = pending.length ? 'none' : 'block';
   $('pendingList').innerHTML = pending.map(r => `<div class="app-row" data-id="${esc(r.id)}">
     <div class="app-main">
       <div class="app-name">${esc(r.businessName || 'Unnamed')} <span style="color:rgba(242,238,227,0.5);font-weight:400;">- ${esc(r.name)}</span></div>
       <div class="app-meta">${esc(formatAccountNumber(r.accountNumber))} &middot; ${esc(r.businessLocation || '-')} &middot; ${esc(r.email)}</div>
-      <div class="app-tier">Tier ${esc(String(r.tier))} ${esc(tierOf(r) ? tierOf(r).name : '')} &middot; ${esc(tierOf(r) ? tierOf(r).stakeDisplay : '')} stake &middot; ${esc(tierOf(r) ? tierOf(r).omniDisplay : '')} Omni</div>
+      <div class="app-tier">Tier ${esc(String(r.tier))} ${esc(tierOf(r) ? tierOf(r).name : '')} &middot; ${esc(tierOf(r) ? tierOf(r).stakeDisplay : '')} stake</div>
       <div class="app-doc">${esc(r.governmentIdName || 'Government ID')}
         ${r.governmentIdName
           ? `<button class="btn-save" type="button" data-act="viewid" data-id="${esc(r.id)}">View ID</button>
@@ -199,12 +215,24 @@ function renderRecord() {
   const r = allRecords().find(x => x.id === state.recordId);
   if (!r) {
     state.recordId = null; host.hidden = true; host.innerHTML = '';
+    releaseDocObjectUrl();
     $('consoleView').hidden = false; $('adminHero').hidden = false;
     return;
   }
   const t = tierOf(r);
   const st = statusInfo(r);
   const scope = r._role === 'buyer' ? 'Buyers' : 'Sellers';
+  const documentType = String(r.governmentIdType || '').toLowerCase();
+  const documentPath = String(r.governmentIdPath || r.governmentIdName || '').toLowerCase();
+  const isPdfDocument = documentType === 'application/pdf' || documentPath.endsWith('.pdf');
+  const documentPreview = isPdfDocument
+    ? `<iframe id="docPreviewFrame" title="Government ID PDF preview" loading="lazy"
+         referrerpolicy="no-referrer"
+         style="display:block;width:100%;height:420px;margin-top:12px;border:0;border-radius:6px;background:#fff;"></iframe>`
+    : documentType.startsWith('image/')
+      ? `<img id="docPreviewImg" src="" alt="Government ID document preview"
+           style="display:block;max-width:100%;max-height:320px;margin-top:12px;border-radius:6px;">`
+      : '';
 
   const profilePanel = isSeller(r) ? `
     <div class="admin-panel">
@@ -253,9 +281,9 @@ function renderRecord() {
       <dl class="rec-kv">
         <dt>Tier name</dt><dd>${esc(t ? t.name : '')}</dd>
         <dt>Stake</dt><dd class="reg-num">${esc(t ? t.stakeDisplay : '')}</dd>
-        <dt>Omni issued</dt><dd class="reg-num">${esc(t ? t.omniDisplay : '')}</dd>
         <dt>Scope</dt><dd>${esc(t ? t.scope : '')}</dd>
       </dl>
+      <div class="reg-hint">A tier never adds Omni automatically. Wallet activity is shown in the Omni economy section.</div>
     </div>
     <div class="admin-panel">
       <h3>Documents</h3>
@@ -265,10 +293,8 @@ function renderRecord() {
              <dt>Type</dt><dd>${esc(r.governmentIdType || 'Government ID')}</dd>
              <dt>Stored at</dt><dd class="reg-num">${esc(r.governmentIdPath || '')}</dd>
            </dl>
-           ${String(r.governmentIdType || '').indexOf('image/') === 0
-             ? `<img id="docPreviewImg" src="" alt="Government ID document preview"
-                    style="max-width:100%;max-height:320px;margin-top:12px;border-radius:6px;">`
-             : ''}
+           ${documentPreview}
+           <div id="idHistory"></div>
            <div class="app-actions" style="justify-content:flex-start;margin-top:16px">
              <button class="btn-save" type="button" data-act="viewid" data-id="${esc(r.id)}">View ID</button>
              <button class="btn-save" type="button" data-act="idfile" data-id="${esc(r.id)}">Save ID file</button>
@@ -284,6 +310,21 @@ function renderRecord() {
       <div class="reg-hint">Buyer accounts are active immediately after registration and carry no tier.</div>
     </div>`;
 
+  const closurePanel = isOpen(r)
+    ? `<div class="admin-panel rec-danger">
+          <h3>Block account</h3>
+          <p>Blocks this account. The person can no longer sign in or move Omni, and their wallet is frozen. Nothing is deleted, and you can unblock them at any time.</p>
+          <div class="app-actions" style="justify-content:flex-start">
+            <button class="btn-reject" type="button" data-act="block" data-id="${esc(r.id)}">Block ${esc(r.name)}</button>
+          </div>
+        </div>`
+    : `<div class="admin-panel">
+          <h3>Account blocked</h3>
+          <p>This account cannot sign in or move Omni. All records are kept.</p>
+          <div class="app-actions" style="justify-content:flex-start">
+            <button class="btn-approve" type="button" data-act="unblock" data-id="${esc(r.id)}">Unblock ${esc(r.name)}</button>
+          </div>
+        </div>`;
   const reviewPanel = (isSeller(r) && r.status === SELLER_STATUSES.PENDING) ? `
     <div class="admin-panel">
       <h3>Review decision</h3>
@@ -341,16 +382,10 @@ function renderRecord() {
             <dt>Signed up</dt><dd class="big">${esc(fmtDateTime(r.createdAt))}</dd>
             <dt>Last updated</dt><dd>${esc(fmtDateTime(r.updatedAt))}</dd>
           </dl>
-          <div class="reg-hint">Account numbers are issued in registration order, starting at 0001.</div>
+          <div class="reg-hint">Account codes are eight characters, begin with a letter and are generated randomly.</div>
         </div>
         ${reviewPanel}
-        <div class="admin-panel rec-danger">
-          <h3>Delete account</h3>
-          <p>Removes this person and their stored details from the register. This cannot be undone.</p>
-          <div class="app-actions" style="justify-content:flex-start">
-            <button class="btn-reject" type="button" data-act="delete" data-id="${esc(r.id)}">Delete ${esc(r.name)}</button>
-          </div>
-        </div>
+        ${closurePanel}
       </div>
     </div>`;
 
@@ -358,21 +393,49 @@ function renderRecord() {
   $('consoleView').hidden = true;
   $('adminHero').hidden = true;
   loadDocPreview(r);
+  loadIdHistory(r);
 }
 
-/* The document preview loads from the Vercel Blob store through the same URL
-   helper the download buttons use; the read proxy requires this admin's ID
-   token (the functions verify the admin claim server-side). */
+/* The document preview loads through the authenticated read proxy: the
+   admin's ID token travels in the Authorization header (NEVER in a URL —
+   an ID token in a query string leaks into logs, history and Referers),
+   and the bytes are handed to the page as an in-memory object URL. */
+let lastDocObjectUrl = null;
+function releaseDocObjectUrl() {
+  if (lastDocObjectUrl) {
+    URL.revokeObjectURL(lastDocObjectUrl);
+    lastDocObjectUrl = null;
+  }
+}
 async function loadDocPreview(r) {
-  const img = document.getElementById('docPreviewImg');
-  if (!img || !r || !r.governmentIdPath) return;
+  const preview = document.getElementById('docPreviewImg') || document.getElementById('docPreviewFrame');
+  if (!preview || !r || !r.governmentIdPath) return;
   try {
-    img.src = await getSellerGovernmentIdDownloadUrl({
+    releaseDocObjectUrl();
+    lastDocObjectUrl = await fetchSellerDocumentObjectUrl({
       path: r.governmentIdPath,
-      token: await services.auth.currentUser.getIdToken()
+      auth: services.auth
     });
+    preview.src = lastDocObjectUrl;
   } catch (_) {
-    img.remove();
+    preview.remove();
+  }
+}
+/* Every ID a seller has uploaded is kept; administrators can open any version. The seller sees only
+   their current file. */
+async function loadIdHistory(r) {
+  const host = document.getElementById('idHistory');
+  if (!host || !isSeller(r)) return;
+  try {
+    const snapshot = await getDocs(query(collection(services.db, 'sellers', r.id, 'governmentIds'), orderBy('uploadedAt', 'desc')));
+    if (snapshot.size < 2) return;
+    host.innerHTML = `<h4 style="margin-top:18px">All ID uploads (${snapshot.size})</h4><dl class="rec-kv">${snapshot.docs.map(item => {
+      const v = item.data();
+      return `<dt>${esc(fmtDateTime(v.uploadedAt))}</dt><dd>${esc(v.name)}${v.url === r.governmentIdPath ? ' (current)' : ''}
+        <button class="btn-save" type="button" data-act="versionid" data-id="${esc(r.id)}" data-path="${esc(v.url)}">View</button></dd>`;
+    }).join('')}</dl>`;
+  } catch (error) {
+    console.error(error); // the current ID above still works
   }
 }
 function renderAll() { renderStats(); renderRoster(); renderPending(); renderDecided(); renderRecord(); }
@@ -422,7 +485,7 @@ function toRow(r) {
   };
 }
 function csvOf(rows) {
-  const cellCsv = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cellCsv = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [CSV_COLS.join(',')].concat(rows.map(r => CSV_COLS.map(c => cellCsv(toRow(r)[c])).join(','))).join('\n');
 }
 function download(name, text, type) {
@@ -434,45 +497,70 @@ function download(name, text, type) {
 }
 function tabName() { return state.view === 'buyers' ? 'buyers' : state.view === 'sellers' ? 'sellers' : 'all-accounts'; }
 
-/* ---------- delete ---------- */
+/* ---------- block / unblock account ---------- */
 function openConfirm(id) {
   const r = allRecords().find(x => x.id === id); if (!r) return;
-  pendingDeleteId = id;
+  pendingBlockId = id;
   $('modalName').textContent = r.name + (isSeller(r) ? ' (' + r.businessName + ')' : '');
+  $('modalBody').textContent = $('modalBody').dataset.default;
+  $('modalClose').textContent = 'Block account';
+  $('modalClose').disabled = false;
+  $('modalReason').value = '';
   lastFocus = document.activeElement;
-  const sc = $('modalScrim'); sc.hidden = false;
+  $('modalScrim').hidden = false;
   $('modalCancel').focus();
 }
-function closeConfirm() { $('modalScrim').hidden = true; pendingDeleteId = null; }
+function closeConfirm() { $('modalScrim').hidden = true; pendingBlockId = null; }
 function refocus() {
   if (lastFocus && lastFocus.isConnected && lastFocus.focus) lastFocus.focus();
   else { const a = document.querySelector('.reg-tab'); if (a) a.focus(); }
 }
-async function confirmDelete() {
-  const id = pendingDeleteId; if (!id) return;
-  const r = allRecords().find(x => x.id === id);
+
+function applyAccountStatus(id, accountStatus) {
+  const update = item => item.id === id ? { ...item, accountStatus } : item;
+  RECORDS = RECORDS.map(update);
+  BUYERS = BUYERS.map(update);
+  SELLERS = SELLERS.map(update);
+  renderAll();
+}
+
+async function confirmBlock() {
+  const id = pendingBlockId;
+  const r = id && allRecords().find(x => x.id === id);
   if (!r) { closeConfirm(); return; }
-  const wasOpen = state.recordId === id;
-  const button = $('modalDelete');
-  button.disabled = true;
-  button.textContent = 'Deleting…';
+  const reason = $('modalReason').value.trim();
+  const button = $('modalClose');
   clearError();
+  if (!reason) { showError('Please give a short reason; it is saved in the audit log.'); return; }
+  button.disabled = true;
+  button.textContent = 'Blocking…';
   try {
-    const result = await deleteAccount({ db: services.db, auth: services.auth, uid: id, role: r._role, governmentIdPath: r.governmentIdPath || '' });
-    RECORDS = RECORDS.filter(x => x.id !== id);
-    if (wasOpen) { state.recordId = null; history.replaceState(null, '', location.pathname + location.search); }
+    const { result } = await adminBlockAccount({ uid: id, blocked: true, reason });
+    if (!result || result.ok !== true) throw new Error('The server did not confirm the block. Please try again.');
+    applyAccountStatus(id, 'blocked');
     closeConfirm();
-    renderAll();
     refocus();
-    toast(result && result.authDeleted === false
-      ? 'Deleted ' + r.name + '. The sign-in account still exists and must be removed separately.'
-      : 'Deleted ' + r.name + '.');
+    toast(`Blocked ${r.name}. Their records are kept and you can unblock them at any time.`);
   } catch (error) {
     console.error(error);
-    showError(error && error.message ? error.message : 'Could not delete that account.');
-  } finally {
+    showError(error && error.message ? error.message : 'Could not block that account.');
+    button.textContent = 'Block account';
     button.disabled = false;
-    button.textContent = 'Delete account';
+  }
+}
+
+async function unblockAccount(id) {
+  const r = allRecords().find(x => x.id === id);
+  if (!r) return;
+  clearError();
+  try {
+    const { result } = await adminBlockAccount({ uid: id, blocked: false, reason: 'Unblocked by administrator' });
+    if (!result || result.ok !== true) throw new Error('The server did not confirm the unblock. Please try again.');
+    applyAccountStatus(id, 'active');
+    toast(`Unblocked ${r.name}. They can sign in again.`);
+  } catch (error) {
+    console.error(error);
+    showError(error && error.message ? error.message : 'Could not unblock that account.');
   }
 }
 
@@ -487,13 +575,57 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('on'), 5000);
 }
 
+/* ============================================================
+   OMNI SUMMARY — read-only supply figures for the stat strip.
+   Allocations, wallet lookup, freezes, reversals and the audit trail
+   live on the treasury page (treasury.html).
+   ============================================================ */
+const economy = { supply: null, circulating: null, treasury: null, loading: false };
+
+async function loadEconomy() {
+  if (economy.loading) return;
+  economy.loading = true;
+  try {
+    const payload = await getAdminSupply();
+    economy.supply = payload.supply;
+    economy.circulating = payload.supply.circulatingUnits;
+    economy.treasury = payload.supply.treasuryUnits;
+    const note = $('walletLaunchNote');
+    if (note) note.textContent = `${fmtOmni(payload.supply.treasuryUnits)} Omni in the treasury · ${fmtOmni(payload.supply.circulatingUnits)} in circulation`;
+  } catch (error) {
+    const note = $('walletLaunchNote');
+    if (note) {
+      note.textContent = error.code === 'ECONOMY_NOT_INITIALISED'
+        ? 'The treasury has not been created yet.'
+        : 'Treasury figures are unavailable right now.';
+    }
+  } finally {
+    economy.loading = false;
+    renderStats();
+  }
+}
+
 /* ---------- actions ---------- */
-async function act(kind, id) {
+async function openDocument(path) {
+  try {
+    const objectUrl = await fetchSellerDocumentObjectUrl({ path, auth: services.auth });
+    // With `noopener`, browsers return null from window.open even when the tab opened, so a null is not
+    // a failure. Give the new tab time to load before releasing the Blob URL.
+    window.open(objectUrl, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  } catch (error) {
+    console.error(error);
+    showError(error && error.message ? error.message : 'Could not open the ID document.');
+  }
+}
+
+async function act(kind, id, path) {
   const r = allRecords().find(x => x.id === id);
   if (!r) return;
   if (kind === 'view') { location.hash = '/record/' + encodeURIComponent(id); return; }
   if (kind === 'download') { download('tasara-' + r._role + '-' + r.id + '.csv', csvOf([r]), 'text/csv;charset=utf-8'); toast('Downloaded ' + r.name + '.'); return; }
-  if (kind === 'delete') { openConfirm(id); return; }
+  if (kind === 'block') { openConfirm(id); return; }
+  if (kind === 'unblock') { await unblockAccount(id); return; }
   if (kind === 'csv') { download('tasara-' + r._role + '-' + r.id + '.csv', csvOf([r]), 'text/csv;charset=utf-8'); toast('Downloaded ' + r.name + '.'); return; }
   if (kind === 'json') { download('tasara-' + r._role + '-' + r.id + '.json', JSON.stringify(toRow(r), null, 2), 'application/json'); toast('Downloaded ' + r.name + '.'); return; }
   if (kind === 'copy') {
@@ -515,18 +647,10 @@ async function act(kind, id) {
   }
   if (kind === 'viewid') {
     if (!r.governmentIdPath) { toast('No government ID is attached to this application.'); return; }
-    try {
-      const url = await getSellerGovernmentIdDownloadUrl({
-        path: r.governmentIdPath,
-        token: await services.auth.currentUser.getIdToken()
-      });
-      window.open(url, '_blank', 'noopener');
-    } catch (error) {
-      console.error(error);
-      showError(error && error.message ? error.message : 'Could not open the ID document.');
-    }
+    await openDocument(r.governmentIdPath);
     return;
   }
+  if (kind === 'versionid') { await openDocument(path); return; }
   if (kind === 'editdetails') {
     const readVal = inputId => { const el = $(inputId); return el ? el.value : ''; };
     const changes = {
@@ -541,6 +665,11 @@ async function act(kind, id) {
     clearError();
     try {
       await saveRecordDetails({ db: services.db, uid: id, role: r._role, changes });
+      const updated = { ...r, ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined && value !== '')) };
+      RECORDS = RECORDS.map(item => item.id === id ? updated : item);
+      BUYERS = BUYERS.map(item => item.id === id ? updated : item);
+      SELLERS = SELLERS.map(item => item.id === id ? updated : item);
+      renderAll();
       toast('Details updated for ' + r.name + '.');
     } catch (error) {
       console.error(error);
@@ -555,8 +684,11 @@ async function act(kind, id) {
     clearError();
     try {
       const user = services.auth.currentUser;
-      await decideSeller({ db: services.db, uid: id, status, reviewerUid: user ? user.uid : '', reviewNote: '' });
-      toast(label + 'd ' + r.name + '.');
+      const decision = await decideSeller({ auth: services.auth, uid: id, status, reviewerUid: user ? user.uid : '', reviewNote: '' });
+      SELLERS = SELLERS.map(item => item.id === id ? { ...item, status } : item);
+      RECORDS = RECORDS.map(item => item.id === id ? { ...item, status } : item);
+      renderAll();
+      toast(label + 'd ' + r.name + (decision.emailStatus === 'sent' ? ' — email sent.' : ' — email notification queued.'));
     } catch (error) {
       console.error(error);
       showError(error && error.message ? error.message : 'Admin action failed.');
@@ -587,7 +719,7 @@ $('exportTab').addEventListener('click', () => {
 
 document.addEventListener('click', e => {
   const btn = e.target.closest('button[data-act]');
-  if (btn) { act(btn.dataset.act, btn.dataset.id); return; }
+  if (btn) { act(btn.dataset.act, btn.dataset.id, btn.dataset.path); return; }
   const row = e.target.closest('.reg-row');
   if (row) { act('view', row.dataset.id); return; }
   if (e.target.closest('#backBtn')) {
@@ -599,7 +731,7 @@ document.addEventListener('click', e => {
   }
 });
 $('modalCancel').addEventListener('click', () => { closeConfirm(); refocus(); });
-$('modalDelete').addEventListener('click', confirmDelete);
+$('modalClose').addEventListener('click', confirmBlock);
 $('modalScrim').addEventListener('click', e => { if (e.target === $('modalScrim')) { closeConfirm(); refocus(); } });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Tab' || $('modalScrim').hidden) return;
@@ -614,21 +746,88 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('hashchange', syncFromHash);
 
-/* ---------- live data ---------- */
+/* ---------- live, cursor-paginated member register ---------- */
 function applyRecords() {
   RECORDS = [
     ...BUYERS.map(r => ({ ...r, _role: 'buyer' })),
     ...SELLERS.map(r => ({ ...r, _role: 'seller' }))
   ];
+  const loaded = BUYERS.length + SELLERS.length;
+  $('rowCount').textContent = `Showing ${loaded.toLocaleString('en-GB')} loaded accounts. Newest 100 per role update live; older records load in pages.`;
+  $('loadOlderRecords').hidden = !buyerHasMore && !sellerHasMore;
+  $('loadOlderRecords').textContent = olderLoading ? 'Loading older accounts…' : 'Load older accounts';
+  $('loadOlderRecords').disabled = olderLoading;
   renderAll();
 }
 let BUYERS = [];
 let SELLERS = [];
+let buyerCursor = null;
+let sellerCursor = null;
+let buyerHasMore = false;
+let sellerHasMore = false;
+let buyerInitialised = false;
+let sellerInitialised = false;
+let olderLoading = false;
+let dataSubscriptionStarted = false;
 function startData() {
-  const unsubBuyers = observeBuyers({ db: services.db }, list => { BUYERS = list; applyRecords(); }, showError);
-  const unsubSellers = observeSellers({ db: services.db }, list => { SELLERS = list; applyRecords(); }, showError);
+  /* observeAuth can fire more than once per session; subscribe only once so
+     re-fires never stack duplicate listeners. The first 100 per role stay live;
+     the remaining register is fetched with stable Firestore cursors. */
+  if (dataSubscriptionStarted) return;
+  dataSubscriptionStarted = true;
+  const unsubBuyers = observeBuyers({ db: services.db, pageSize: 100 }, (list, meta) => {
+    const byId = new Map(BUYERS.map(item => [item.id, item]));
+    list.forEach(item => byId.set(item.id, item));
+    BUYERS = [...byId.values()];
+    if (meta.initial && !buyerInitialised) {
+      buyerCursor = meta.cursor;
+      buyerHasMore = meta.hasMore;
+      buyerInitialised = true;
+    }
+    applyRecords();
+  }, showError);
+  const unsubSellers = observeSellers({ db: services.db, pageSize: 100 }, (list, meta) => {
+    const byId = new Map(SELLERS.map(item => [item.id, item]));
+    list.forEach(item => byId.set(item.id, item));
+    SELLERS = [...byId.values()];
+    if (meta.initial && !sellerInitialised) {
+      sellerCursor = meta.cursor;
+      sellerHasMore = meta.hasMore;
+      sellerInitialised = true;
+    }
+    applyRecords();
+  }, showError);
   window.addEventListener('pagehide', () => { unsubBuyers(); unsubSellers(); }, { once: true });
 }
+
+$('loadOlderRecords').addEventListener('click', async () => {
+  if (olderLoading) return;
+  olderLoading = true;
+  applyRecords();
+  try {
+    const tasks = [];
+    if (buyerHasMore && buyerCursor) tasks.push(loadMoreBuyers({ db: services.db, cursor: buyerCursor, pageSize: 100 }).then(page => {
+      const byId = new Map(BUYERS.map(item => [item.id, item]));
+      page.records.forEach(item => byId.set(item.id, item));
+      BUYERS = [...byId.values()];
+      buyerCursor = page.cursor;
+      buyerHasMore = page.hasMore;
+    }));
+    if (sellerHasMore && sellerCursor) tasks.push(loadMoreSellers({ db: services.db, cursor: sellerCursor, pageSize: 100 }).then(page => {
+      const byId = new Map(SELLERS.map(item => [item.id, item]));
+      page.records.forEach(item => byId.set(item.id, item));
+      SELLERS = [...byId.values()];
+      sellerCursor = page.cursor;
+      sellerHasMore = page.hasMore;
+    }));
+    await Promise.all(tasks);
+  } catch (error) {
+    showError(error?.message || 'Could not load older accounts. Try again.');
+  } finally {
+    olderLoading = false;
+    applyRecords();
+  }
+});
 
 /* ---------- boot ---------- */
 const onReady = fn => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn());
@@ -649,6 +848,7 @@ onReady(async () => {
     try {
       const profile = await getCurrentProfile(services);
       if (!profile) return window.location.replace('login.html');
+      if (!hasCurrentLegalAcceptance(profile)) return window.location.replace('accept-terms.html');
       if (profile.role !== ROLES.ADMIN) {
         return window.location.replace(profile.role === ROLES.BUYER ? 'dashboard-buyer.html' : 'dashboard-seller.html');
       }
@@ -656,6 +856,7 @@ onReady(async () => {
       if (token.claims.admin !== true) return window.location.replace('login.html');
       clearError();
       startData();
+      loadEconomy();
     } catch (error) {
       console.error(error);
       showError(error && error.message ? error.message : 'Could not load the administrator profile.');

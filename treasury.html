@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091F3F">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Treasury — TASARA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/wallet.css">
+  <link rel="stylesheet" href="assets/css/treasury.css">
+  <link rel="stylesheet" href="assets/css/ask-tasara.css">
+</head>
+<body class="wallet-page treasury-page" data-page="treasury">
+  <div class="wallet-app-shell">
+    <aside class="wallet-sidebar" aria-label="Treasury navigation">
+      <a class="wallet-brand" href="index.html" aria-label="TASARA home">
+        <img src="assets/img/logo.png" alt="">
+        <span>TASARA</span>
+      </a>
+
+      <div class="wallet-sidebar-label">ADMINISTRATOR WALLET</div>
+      <nav class="wallet-side-nav">
+        <button type="button" class="wallet-nav-item active" data-wallet-view="overview" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M8 14h3"/></svg>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="wallet-nav-item" data-wallet-view="allocate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+          <span>Allocate Omni</span>
+        </button>
+        <button type="button" class="wallet-nav-item" data-wallet-view="members">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+          <span>Member wallets</span>
+        </button>
+        <button type="button" class="wallet-nav-item" data-wallet-view="activity">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="7" cy="5" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="19" r="1" fill="currentColor" stroke="none"/></svg>
+          <span>Transactions</span>
+        </button>
+        <button type="button" class="wallet-nav-item" data-wallet-view="audit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8 7.5 9.5 4.4-1.5 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+          <span>Audit trail</span>
+        </button>
+      </nav>
+
+      <div class="wallet-sidebar-bottom">
+        <div class="wallet-sidebar-note">
+          <span class="wallet-note-mark">i</span>
+          <p>Every Omni transaction is kept as a permanent record. Omni is a TASARA network-only coin and is not a financial instrument.</p>
+        </div>
+        <a class="wallet-back-link" href="wallet.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 18-6-6 6-6M8 12h12"/></svg>
+          <span>Back to my wallet</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="wallet-main-column">
+      <header class="wallet-header">
+        <div class="wallet-header-left">
+          <a class="wallet-mobile-brand" href="index.html"><img src="assets/img/logo.png" alt="TASARA"><span>TASARA</span></a>
+          <div class="wallet-header-divider"></div>
+          <div class="wallet-header-context">
+            <span class="wallet-header-eyebrow">ADMINISTRATOR</span>
+            <strong>Treasury</strong>
+          </div>
+        </div>
+        <div class="wallet-header-right">
+          <span class="wallet-member-name" id="walletMemberName">Administrator</span>
+          <button type="button" class="wallet-refresh" id="walletRefreshBtn" aria-label="Refresh" title="Refresh">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg>
+            <span>Refresh</span>
+          </button>
+          <a class="wallet-header-link" href="wallet.html">My wallet</a>
+          <a class="wallet-header-link" href="dashboard-admin.html">Console</a>
+          <button type="button" class="wallet-logout" id="logoutLink">Log out</button>
+        </div>
+      </header>
+
+      <main class="wallet-content" id="walletContent">
+        <div class="wallet-page-heading">
+          <div>
+            <div class="eyebrow">TASARA · OMNI</div>
+            <h1 id="walletPageTitle">The Omni treasury, in one place.</h1>
+            <p id="walletPageSubtitle">Monitor supply, allocate Omni, manage member wallets and review every recorded action.</p>
+          </div>
+          <span class="wallet-network-badge"><span></span> TASARA network</span>
+        </div>
+
+        <div class="wallet-global-error" id="walletGlobalError" role="alert" hidden>
+          <span id="walletGlobalErrorText"></span>
+          <button type="button" id="walletRetryBtn">Try again</button>
+        </div>
+        <div class="wallet-loading" id="walletLoading" role="status">
+          <span class="wallet-spinner" aria-hidden="true"></span>
+          <span>Loading the Omni treasury…</span>
+        </div>
+
+        <section class="wallet-pending-state" id="walletUninitialised" hidden>
+          <div class="wallet-pending-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9l6 3"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <div class="eyebrow">TREASURY</div>
+          <h2>The Omni treasury has not been created yet.</h2>
+          <p>Run the one-time command <code>npm run bootstrap:economy -- --confirm</code> in the backend folder (see <code>backend/docs/setup.md</code>). This page activates automatically once the treasury exists.</p>
+          <a class="btn btn-primary" href="dashboard-admin.html">Return to console</a>
+        </section>
+
+        <div class="wallet-views" id="walletViews" hidden>
+          <!-- OVERVIEW -->
+          <section class="wallet-view is-active" id="walletViewOverview" aria-label="Treasury overview">
+            <div class="wallet-balance-card">
+              <div class="wallet-balance-card-glow" aria-hidden="true"></div>
+              <div class="wallet-balance-topline">
+                <div>
+                  <div class="wallet-card-kicker">OMNI IN TREASURY</div>
+                  <div class="wallet-coin-title"><img class="wallet-coin-symbol" src="assets/img/omni-mark.webp" width="40" height="40" alt=""><span>Omni</span><span class="wallet-live-chip" id="adminTreasuryStatus">Treasury active</span></div>
+                </div>
+                <button type="button" class="wallet-visibility-btn" id="toggleBalance" aria-pressed="false" aria-label="Hide amounts">
+                  <svg class="wallet-eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+                  <svg class="wallet-eye-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.6M6.2 6.8C3.8 8.4 2.5 12 2.5 12s3.4 6 9.5 6c1.1 0 2.1-.2 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
+              <div class="wallet-balance-value" id="adminTreasury">— <span>OMNI</span></div>
+              <div class="wallet-balance-caption">Held by TASARA and available for Administrator allocations</div>
+              <div class="wallet-balance-rule"></div>
+              <div class="wallet-balance-bottom">
+                <div class="wallet-balance-account">
+                  <span>TOTAL OMNI SUPPLY</span>
+                  <div class="wallet-account-inline"><strong id="adminMaxSupply">—</strong></div>
+                </div>
+                <div class="wallet-balance-actions">
+                  <button type="button" class="wallet-action-primary" data-wallet-view="allocate">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg> Allocate Omni
+                  </button>
+                  <button type="button" class="wallet-action-secondary" data-wallet-view="members">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg> Find member
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wallet-stat-grid">
+              <div class="wallet-surface wallet-stat"><span class="wallet-section-kicker">IN CIRCULATION</span><strong id="adminCirculating">—</strong><small>Omni held by members</small></div>
+              <div class="wallet-surface wallet-stat"><span class="wallet-section-kicker">FUNDED WALLETS</span><strong id="adminFunded">—</strong><small id="adminFundedNote">Member wallets holding Omni</small></div>
+              <div class="wallet-surface wallet-stat">
+                <span class="wallet-section-kicker">SHARE OF SUPPLY ALLOCATED</span><strong id="adminShare">—</strong>
+                <div class="wallet-supply-meter" role="img" aria-label="Share of the total supply currently in circulation"><span id="adminShareBar"></span></div>
+              </div>
+            </div>
+
+            <div class="wallet-overview-grid">
+              <section class="wallet-surface wallet-account-summary">
+                <div class="wallet-section-heading">
+                  <div><span class="wallet-section-kicker">SUPPLY RULES</span><h2>How the treasury works</h2></div>
+                  <span class="wallet-section-mark">01</span>
+                </div>
+                <div class="wallet-detail-line"><span>Treasury + circulating</span><strong id="adminSupplyEquation">—</strong></div>
+                <div class="wallet-detail-line"><span>Who can allocate</span><strong>Administrators only</strong></div>
+                <div class="wallet-detail-line"><span>Administrator accounts</span><strong>Share this treasury</strong></div>
+                <div class="wallet-detail-line"><span>Corrections</span><strong>Linked reversal</strong></div>
+                <p class="wallet-account-note" id="adminSupplyHint">Every Omni is accounted for in the transaction records. The supply can be increased from the Allocate page.</p>
+              </section>
+
+              <section class="wallet-surface wallet-recent-card">
+                <div class="wallet-section-heading">
+                  <div><span class="wallet-section-kicker">LATEST ACTIVITY</span><h2>Recent transactions</h2></div>
+                  <button type="button" class="wallet-text-link" data-wallet-view="activity">View all <span>→</span></button>
+                </div>
+                <div class="wallet-recent-list" id="adminRecentList">
+                  <div class="wallet-empty-inline">Recorded transactions will appear here.</div>
+                </div>
+              </section>
+            </div>
+
+            <div class="wallet-disclaimer"><span>i</span><p>Omni is not a financial instrument. It is a TASARA network-only coin and may be used and transferred only within TASARA through supported platform functions. Allocations and transfers support amounts from 0.001 Omni, up to three decimal places.</p></div>
+          </section>
+
+          <!-- ALLOCATE -->
+          <section class="wallet-view" id="walletViewAllocate" aria-labelledby="allocateTitle">
+            <div class="wallet-inner-heading"><div class="eyebrow">MOVE OMNI</div><h2 id="allocateTitle">Allocate Omni</h2><p>Allocate Omni from the treasury to an eligible TASARA member by account number.</p></div>
+            <div class="wallet-send-layout">
+              <section class="wallet-surface wallet-send-form-card">
+                <div class="wallet-section-heading"><div><span class="wallet-section-kicker">NEW ALLOCATION</span><h2>Allocation details</h2></div><span class="wallet-section-mark">02</span></div>
+                <div class="wallet-send-available"><span>Treasury balance</span><strong id="allocTreasuryBalance">— OMNI</strong></div>
+                <form id="allocForm" novalidate>
+                  <div class="wallet-form-field">
+                    <label for="allocAccount">Recipient TASARA account code</label>
+                    <input id="allocAccount" type="text" inputmode="text" autocomplete="off" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="Enter TASARA account code" required>
+                    <small>The recipient is shown for confirmation before anything is posted.</small>
+                  </div>
+                  <div class="wallet-form-field">
+                    <label for="allocAmount">Amount to allocate</label>
+                    <div class="wallet-input-suffix"><input id="allocAmount" type="number" min="0.001" step="0.001" inputmode="decimal" placeholder="0.000" required><span>OMNI</span></div>
+                    <small>Enter an amount to three decimal places (minimum 0.001 Omni).</small>
+                  </div>
+                  <div class="wallet-form-field">
+                    <label for="allocMemo">Memo <span>(required, up to 200 characters)</span></label>
+                    <input id="allocMemo" type="text" maxlength="200" placeholder="Record the agreed terms for the audit trail" required>
+                  </div>
+                  <div class="wallet-form-field">
+                    <label for="allocReference">Settlement reference <span>(optional)</span></label>
+                    <input id="allocReference" type="text" maxlength="200" placeholder="For example, an agreement or receipt number">
+                  </div>
+                  <div class="wallet-form-error" id="allocError" role="alert" hidden></div>
+                  <div class="wallet-form-actions" id="allocReviewActions"><button class="btn btn-primary" type="submit">Review allocation <span>→</span></button></div>
+                  <div class="wallet-transfer-confirm" id="allocConfirm" hidden>
+                    <div class="wallet-confirm-heading"><span>REVIEW BEFORE POSTING</span><strong>Confirm this allocation</strong></div>
+                    <div class="wallet-confirm-line"><span>Recipient</span><strong id="allocConfirmRecipient">—</strong></div>
+                    <div class="wallet-confirm-line"><span>Account code</span><strong id="allocConfirmAccount">—</strong></div>
+                    <div class="wallet-confirm-line"><span>Amount</span><strong id="allocConfirmAmount">—</strong></div>
+                    <div class="wallet-confirm-line"><span>Memo</span><strong id="allocConfirmMemo">—</strong></div>
+                    <p>This is recorded permanently. A correction can only be made through a linked reversal.</p>
+                    <div class="wallet-form-actions"><button class="btn btn-ghost" type="button" id="allocCancelBtn">Go back</button><button class="btn btn-primary" type="button" id="allocConfirmBtn">Confirm and allocate</button></div>
+                  </div>
+                </form>
+              </section>
+              <aside class="wallet-surface wallet-send-aside">
+                <div class="wallet-aside-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+                <h3>Before you allocate</h3>
+                <ul><li>Confirm the terms with the member outside the platform first.</li><li>Record those terms in the memo so the allocation can be audited.</li><li>Buyers and approved Merchant Stewards are eligible. Pending Merchant Stewards are not.</li><li>A frozen or blocked wallet cannot receive an allocation.</li></ul>
+                <div class="wallet-aside-rule"></div>
+                <p>An allocation cannot exceed the treasury balance. TASARA checks eligibility and balance again when you confirm.</p>
+              </aside>
+            </div>
+          <section class="wallet-surface wallet-send-form-card" id="supplyCard" style="max-width:640px;margin-top:24px" aria-labelledby="supplyTitle">
+            <div class="wallet-section-heading"><div><span class="wallet-section-kicker">GROW THE SUPPLY</span><h2 id="supplyTitle">Increase total supply</h2></div><span class="wallet-section-mark">+</span></div>
+            <form id="supplyForm" novalidate>
+              <div class="wallet-form-field">
+                <label for="supplyAmount">New Omni to create</label>
+                <div class="wallet-input-suffix"><input id="supplyAmount" type="number" min="0.001" step="0.001" inputmode="decimal" placeholder="0.000" required><span>OMNI</span></div>
+                <small>The new Omni is added to the treasury. You can then allocate it to members.</small>
+              </div>
+              <div class="wallet-form-field">
+                <label for="supplyReason">Reason <span>(required)</span></label>
+                <input id="supplyReason" type="text" maxlength="200" placeholder="Why is the supply growing?" required>
+              </div>
+              <div class="wallet-form-error" id="supplyError" role="alert" hidden></div>
+              <div class="wallet-form-actions"><button class="btn btn-primary" type="submit">Review and create Omni <span>→</span></button></div>
+            </form>
+          </section>
+          </section>
+
+          <!-- MEMBER WALLETS -->
+          <section class="wallet-view" id="walletViewMembers" aria-labelledby="membersTitle">
+            <div class="wallet-inner-heading"><div class="eyebrow">MEMBER WALLETS</div><h2 id="membersTitle">Look up a member wallet</h2><p>Find a wallet by TASARA account code to review its balance and status, or to freeze and unfreeze it.</p></div>
+            <section class="wallet-surface wallet-lookup-card">
+              <form id="lookupForm" class="wallet-lookup-form" novalidate>
+                <div class="wallet-form-field">
+                  <label for="lookupAccount">Account code</label>
+                  <input id="lookupAccount" type="text" inputmode="text" autocomplete="off" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="Enter TASARA account code" required>
+                </div>
+                <button class="btn btn-primary" type="submit" id="lookupBtn">Look up wallet</button>
+              </form>
+              <div class="wallet-form-error" id="lookupError" role="alert" hidden></div>
+            </section>
+
+            <div class="wallet-lookup-result" id="lookupResult" hidden>
+              <div class="wallet-lookup-grid">
+                <section class="wallet-surface wallet-member-card">
+                  <div class="wallet-section-heading">
+                    <div><span class="wallet-section-kicker" id="memberRole">MEMBER</span><h2 id="memberName">—</h2></div>
+                    <span class="wallet-live-chip wallet-chip-light" id="memberWalletChip">Active wallet</span>
+                  </div>
+                  <div class="wallet-member-balance"><span>Omni balance</span><strong id="memberBalance">—</strong></div>
+                  <div class="wallet-detail-line"><span>Account code</span><strong id="memberAccount">—</strong></div>
+                  <div class="wallet-detail-line"><span>Eligibility</span><strong id="memberEligibility">—</strong></div>
+                  <div class="wallet-detail-line"><span>Wallet</span><strong id="memberWalletState">—</strong></div>
+                  <div class="wallet-form-actions wallet-member-actions">
+                    <button type="button" class="btn btn-primary" id="memberAllocateBtn">Allocate Omni</button>
+                    <button type="button" class="btn btn-ghost" id="memberFreezeBtn">Freeze wallet</button>
+                  </div>
+                  <p class="wallet-account-note" id="memberFreezeNote">Freezing blocks outgoing transfers and new allocations. The balance is never changed.</p>
+                </section>
+                <section class="wallet-surface wallet-recent-card">
+                  <div class="wallet-section-heading">
+                    <div><span class="wallet-section-kicker">LATEST ACTIVITY</span><h2>Recent wallet activity</h2></div>
+                  </div>
+                  <div class="wallet-recent-list" id="memberRecentList"><div class="wallet-empty-inline">No activity to show.</div></div>
+                </section>
+              </div>
+            </div>
+          </section>
+
+          <!-- TRANSACTIONS -->
+          <section class="wallet-view" id="walletViewActivity" aria-labelledby="activityTitle">
+            <div class="wallet-inner-heading wallet-activity-heading"><div><div class="eyebrow">TRANSACTION RECORDS</div><h2 id="activityTitle">All transactions</h2><p>Every allocation, transfer and reversal ever recorded, newest first.</p></div><button type="button" class="wallet-export-btn" id="exportHistoryBtn">Export loaded records <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></button></div>
+            <section class="wallet-surface wallet-history-card">
+              <div class="wallet-history-toolbar">
+                <div class="wallet-history-filters" role="group" aria-label="Filter transactions">
+                  <button type="button" class="is-active" data-history-filter="all" aria-pressed="true">All</button>
+                  <button type="button" data-history-filter="ADMIN_ALLOCATION" aria-pressed="false">Allocations</button>
+                  <button type="button" data-history-filter="MEMBER_TRANSFER" aria-pressed="false">Transfers</button>
+                  <button type="button" data-history-filter="REVERSAL" aria-pressed="false">Reversals</button>
+                </div>
+                <label class="wallet-history-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="historySearch" type="search" placeholder="Search by reference or memo…" aria-label="Search transactions"></label>
+              </div>
+              <div class="wallet-history-list" id="walletHistoryList"><div class="wallet-empty-inline">Loading transaction records…</div></div>
+              <div class="wallet-history-loadmore"><span id="historyCount">Showing your latest records</span><button type="button" id="loadMoreBtn" hidden>Load older transactions ↓</button></div>
+            </section>
+            <p class="wallet-history-note">Only the records loaded on this page are included in the export. Use “Load older transactions” to include earlier activity.</p>
+          </section>
+
+          <!-- AUDIT -->
+          <section class="wallet-view" id="walletViewAudit" aria-labelledby="auditTitle">
+            <div class="wallet-inner-heading"><div class="eyebrow">AUDIT TRAIL</div><h2 id="auditTitle">Administrative audit trail</h2><p>Server-recorded financial and account actions. Entries are read-only and shown newest first.</p></div>
+            <section class="wallet-surface wallet-history-card">
+              <div class="wallet-history-list" id="auditList"><div class="wallet-empty-inline">Loading audit events…</div></div>
+              <div class="wallet-history-loadmore"><span id="auditCount">—</span><button type="button" id="auditMoreBtn" hidden>Load older events ↓</button></div>
+            </section>
+          </section>
+        </div>
+      </main>
+
+      <footer class="wallet-footer"><span>TASARA · Treasury</span><span>Omni is a TASARA network-only coin · <a href="dashboard-admin.html">Console</a></span></footer>
+    </div>
+  </div>
+
+  <nav class="wallet-mobile-nav wallet-mobile-nav-5" aria-label="Treasury navigation">
+    <button type="button" class="active" data-wallet-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17"/></svg><span>Overview</span></button>
+    <button type="button" data-wallet-view="allocate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg><span>Allocate</span></button>
+    <button type="button" data-wallet-view="members"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>Members</span></button>
+    <button type="button" data-wallet-view="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Activity</span></button>
+    <button type="button" data-wallet-view="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8 7.5 9.5 4.4-1.5 7.5-5.1 7.5-9.5V6L12 3Z"/></svg><span>Audit</span></button>
+  </nav>
+
+  <!-- Transaction / record detail -->
+  <div class="wallet-modal-backdrop" id="transactionModal" hidden>
+    <section class="wallet-detail-modal" role="dialog" aria-modal="true" aria-labelledby="transactionModalTitle">
+      <button type="button" class="wallet-modal-close" id="closeTransactionModal" aria-label="Close details">×</button>
+      <div class="eyebrow">TASARA · TRANSACTION</div>
+      <h2 id="transactionModalTitle">Transaction details</h2>
+      <div id="transactionDetailContent"></div>
+    </section>
+  </div>
+
+  <!-- Confirmation dialog for freeze / unfreeze / reversal -->
+  <div class="wallet-modal-backdrop" id="actionModal" hidden>
+    <section class="wallet-detail-modal" role="dialog" aria-modal="true" aria-labelledby="actionModalTitle">
+      <button type="button" class="wallet-modal-close" id="closeActionModal" aria-label="Close dialog">×</button>
+      <div class="eyebrow" id="actionModalEyebrow">CONFIRM ACTION</div>
+      <h2 id="actionModalTitle">Confirm</h2>
+      <p class="wallet-action-body" id="actionModalBody"></p>
+      <div id="actionModalSummary"></div>
+      <div class="wallet-form-field" id="actionReasonField">
+        <label for="actionReason">Reason <span>(required, up to 200 characters — recorded in the audit trail)</span></label>
+        <input id="actionReason" type="text" maxlength="200" autocomplete="off">
+      </div>
+      <div class="wallet-form-error" id="actionModalError" role="alert" hidden></div>
+      <div class="wallet-form-actions">
+        <button type="button" class="btn btn-ghost" id="actionCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="actionConfirmBtn">Confirm</button>
+      </div>
+    </section>
+  </div>
+  <div class="wallet-toast" id="walletToast" role="status" aria-live="polite"></div>
+
+  <script src="assets/js/main.js" defer></script>
+  <script type="module" src="assets/js/ask-tasara.js"></script>
+  <script type="module" src="assets/js/pages/treasury.js"></script>
+</body>
+</html>

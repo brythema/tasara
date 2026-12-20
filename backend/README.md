@@ -1,79 +1,43 @@
-# TASARA — Firebase-integrated account layer
+# TASARA backend
 
-This package now treats Firebase as the live account backend for the current TASARA phase.
+This directory contains the Firebase project configuration, Firestore rules and indexes, server-side account/economy services, and administrative scripts.
 
-## Roles
+## Architecture
 
-- **Buyer:** active immediately; no tier; dashboard includes the buyer-community Telegram button.
-- **Seller:** chooses Tier 1–4, uploads one government ID, and starts `pending` until an administrator approves or rejects the application.
-- **Admin:** a manually provisioned Firebase account with the `admin` custom claim; reviews seller applications, saves government IDs, and approves/rejects sellers.
+- `src/server/registration-service.mjs` owns registration and random account-code issuance and each member's empty wallet.
+- `src/server/legal-acceptance-service.mjs` records current policy acceptance.
+- `src/server/economy/` contains the wallet: one transfer service (anyone to anyone), reversal, supply, block/unblock, audit and the balance check.
+- `../api/` exposes the authenticated serverless endpoints that call these services.
+- `firestore.rules` keeps financial collections server-only and enforces profile access.
+- `firestore.indexes.json` contains the composite indexes and TTL policy used by the application.
 
-## Core flow
+## Infrastructure
 
-```text
-Buyer registration → buyer dashboard
+- Firebase Authentication handles member identity.
+- Cloud Firestore stores profiles, seller applications and the permanent Omni transaction records.
+- Private Vercel Blob stores Merchant Steward government-ID files. The browser accesses documents only through authenticated same-origin API routes.
+- Vercel Node.js Functions execute the API routes in `../api/`.
+- Firebase Storage is not used or configured.
 
-Seller registration → pending seller dashboard
-                     ↓
-              admin sees pending
-                     ↓
-               approve / reject
-                     ↓
-              seller dashboard
-                 updates live
-```
+## Administrative commands
 
-## Firebase services
-
-- Firebase Authentication — email/password sign-in.
-- Cloud Firestore — account records, seller applications, live approval status.
-- Cloud Storage — private seller government IDs.
-- Firebase Security Rules — basic role/ownership enforcement.
-
-There is intentionally **no REST API**, payment engine, wallet, order database, notification collection, or marketplace transaction layer in this phase.
-
-## Frontend structure
-
-The large legacy `main.js` has been split into focused files:
-
-```text
-assets/js/
-  main.js
-  firebase/
-    firebase-config.js
-    firebase-client.js
-    constants.js
-    tiers.js
-    auth.js
-    profiles.js
-    admin.js
-    seller-documents.js
-  pages/
-    login.js
-    signup.js
-    dashboard-buyer.js
-    dashboard-seller.js
-    dashboard-admin.js
-```
-
-## Firebase connection
-
-Edit:
-
-`assets/js/firebase/firebase-config.js`
-
-and insert the web configuration generated when you register the TASARA web app in Firebase Console.
-
-Then deploy the rules/indexes from `backend/`.
-
-## Verification
-
-Run:
+Run these commands from this directory:
 
 ```bash
-cd backend
 npm run check
-npm run test:rules
+npm run provision:admin -- admin@example.com "TASARA Administrator"
+npm run bootstrap:economy -- --confirm
+npm run reconcile:economy
+npm run reconcile:economy -- --full
+npm run backfill:account-codes
 ```
 
-The first command is a local static consistency check. The second uses the Firebase Emulator Suite; install dependencies and run the emulator when executing the full rules test.
+`bootstrap:economy` is a one-time operation that creates the treasury. `reconcile:economy` is a bounded, read-only balance check that reports PARTIAL rather than passing when a cap is reached. Add `--full` for a complete paginated scan (which reads every wallet and transaction document). More Omni is created from the Treasury page, not the command line. The account backfill is a controlled migration utility; run its dry-run first.
+
+## Configuration
+
+- `.env.example` lists backend environment variables without secret values.
+- `firebase.json`, `.firebaserc`, `firestore.rules` and `firestore.indexes.json` are used by the Firebase CLI.
+- `../assets/js/firebase/firebase-config.json` contains the public Firebase web-app configuration fetched by the browser at runtime.
+
+Read `docs/setup.md`, `docs/data-model.md` and `docs/production-readiness.md` before changing infrastructure or wallet behavior.

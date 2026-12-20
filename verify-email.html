@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirm your email — TASARA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="verify-email">
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="index.html">
+      <img src="assets/img/logo.png" alt="TASARA">
+      <span class="brand-word">TASARA</span>
+    </a>
+    <a class="topbar-link" href="login.html" id="verifySignOut">Sign out</a>
+  </div>
+</header>
+
+<main class="auth-shell wrap page-content">
+  <div class="auth-col">
+    <div class="eyebrow">One more step</div>
+    <h1 class="auth-title">Confirm your email address</h1>
+    <p class="auth-sub">We sent a confirmation link to <b id="verifyEmail">your email address</b>. Open it from your inbox (check spam too), then come back here.</p>
+
+    <div class="card" style="margin-top:24px;">
+      <div class="error-banner" id="verifyError"></div>
+      <div class="success-banner" id="verifyStatus" role="status" aria-live="polite" hidden></div>
+      <button type="button" class="btn btn-primary" id="verifyContinue">I have confirmed my email</button>
+      <button type="button" class="btn btn-ghost" id="verifyResend" style="margin-top:10px;">Send the email again</button>
+      <p class="helper" style="margin-top:14px;">You cannot use your TASARA account until your email is confirmed. Signed up with the wrong address? Sign out and register again.</p>
+    </div>
+  </div>
+</main>
+
+<footer class="simple-footer wrap">
+  TASARA is an initiative and trademark of Iron Mint Stewardship Ltd (RC 9380856). &nbsp;·&nbsp;
+  Engineered by <a href="https://www.eee3.com.ng" target="_blank" rel="noopener">E³</a>
+</footer>
+
+<script src="assets/js/main.js" defer></script>
+<script type="module" src="assets/js/pages/verify-email.js"></script>
+</body>
+</html>

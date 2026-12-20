@@ -1,92 +1,83 @@
 import {
   collection,
-  deleteDoc,
-  doc,
+  documentId,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
-  serverTimestamp,
-  updateDoc
+  startAfter
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { COLLECTIONS, SELLER_STATUSES } from './constants.js';
-import { deleteGovernmentIdBlob } from './seller-documents.js';
 
-/* The register loads in one pass. Keep the ceiling in mind: past this many
-   accounts the list needs cursor paging instead of a wider limit. */
-const REGISTER_PAGE_SIZE = 500;
+const REGISTER_PAGE_SIZE = 100;
+const registerQuery = (db, name, pageSize, cursor = null) => {
+  const constraints = [
+    orderBy('createdAt', 'desc'),
+    orderBy(documentId(), 'desc'),
+    ...(cursor ? [startAfter(cursor)] : []),
+    limit(pageSize + 1)
+  ];
+  return query(collection(db, name), ...constraints);
+};
+
+function pageFromSnapshot(snapshot, pageSize) {
+  const pageDocs = snapshot.docs.slice(0, pageSize);
+  return {
+    records: pageDocs.map(item => ({ id: item.id, ...item.data() })),
+    cursor: pageDocs.length ? pageDocs[pageDocs.length - 1] : null,
+    hasMore: snapshot.docs.length > pageSize
+  };
+}
+
+function observeRegister({ db, collectionName, pageSize }, callback, onError) {
+  let initialSnapshot = true;
+  return onSnapshot(registerQuery(db, collectionName, pageSize), snapshot => {
+    const page = pageFromSnapshot(snapshot, pageSize);
+    callback(page.records, {
+      initial: initialSnapshot,
+      cursor: page.cursor,
+      hasMore: page.hasMore
+    });
+    initialSnapshot = false;
+  }, error => onError?.(error));
+}
 
 export function observeBuyers({ db, pageSize = REGISTER_PAGE_SIZE }, callback, onError) {
-  const q = query(
-    collection(db, COLLECTIONS.BUYERS),
-    orderBy('createdAt', 'asc'),
-    limit(pageSize)
-  );
-
-  return onSnapshot(
-    q,
-    snapshot => callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }))),
-    error => onError?.(error)
-  );
+  return observeRegister({ db, collectionName: COLLECTIONS.BUYERS, pageSize }, callback, onError);
 }
 
 export function observeSellers({ db, pageSize = REGISTER_PAGE_SIZE }, callback, onError) {
-  const q = query(
-    collection(db, COLLECTIONS.SELLERS),
-    orderBy('createdAt', 'asc'),
-    limit(pageSize)
-  );
-
-  return onSnapshot(
-    q,
-    snapshot => callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }))),
-    error => onError?.(error)
-  );
+  return observeRegister({ db, collectionName: COLLECTIONS.SELLERS, pageSize }, callback, onError);
 }
 
-export async function decideSeller({ db, uid, status, reviewerUid, reviewNote = '' }) {
-  if (![SELLER_STATUSES.APPROVED, SELLER_STATUSES.REJECTED].includes(status)) {
-    throw new Error('Invalid seller decision.');
-  }
-  if (!reviewerUid) throw new Error('Administrator identity is missing.');
+async function loadRegisterPage({ db, collectionName, cursor, pageSize = REGISTER_PAGE_SIZE }) {
+  if (!cursor) return { records: [], cursor: null, hasMore: false };
+  const snapshot = await getDocs(registerQuery(db, collectionName, pageSize, cursor));
+  return pageFromSnapshot(snapshot, pageSize);
+}
 
-  await updateDoc(doc(db, COLLECTIONS.SELLERS, uid), {
-    status,
-    reviewedAt: serverTimestamp(),
-    reviewedBy: reviewerUid,
-    reviewNote: String(reviewNote).trim(),
-    updatedAt: serverTimestamp()
+export function loadMoreBuyers({ db, cursor, pageSize = REGISTER_PAGE_SIZE }) {
+  return loadRegisterPage({ db, collectionName: COLLECTIONS.BUYERS, cursor, pageSize });
+}
+
+export function loadMoreSellers({ db, cursor, pageSize = REGISTER_PAGE_SIZE }) {
+  return loadRegisterPage({ db, collectionName: COLLECTIONS.SELLERS, cursor, pageSize });
+}
+
+/** Seller decisions must pass through the server-authorised admin route. This
+ * route updates status, writes the audit record and queues the email atomically. */
+export async function decideSeller({ auth, uid, status, reviewerUid, reviewNote = '' }) {
+  if (![SELLER_STATUSES.APPROVED, SELLER_STATUSES.REJECTED].includes(status)) throw new Error('Invalid seller decision.');
+  const user = auth?.currentUser;
+  if (!user || !reviewerUid || user.uid !== reviewerUid) throw new Error('Administrator identity is missing. Please sign in again.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/admin-seller-decision', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uid, status, reviewNote: String(reviewNote).trim() })
   });
-}
-
-/**
- * Administrator-only removal of an account.
- *
- * Order matters: the stored government ID is deleted first, so a failure there
- * aborts before any register record disappears.
- *
- * Removing the Firebase Authentication account itself needs the Admin SDK, which
- * a browser client cannot call, so the result reports `authDeleted: false` and the
- * caller must surface that. The sign-in account will still exist until a server
- * side job removes it.
- *
- * @returns {Promise<{ authDeleted: boolean }>}
- */
-export async function deleteAccount({ db, auth, uid, role, governmentIdPath = '' }) {
-  if (!uid) throw new Error('A user id is required.');
-  if (role !== 'buyer' && role !== 'seller') throw new Error('A valid account role is required.');
-
-  if (governmentIdPath) {
-    /* The government ID lives in the Vercel Blob store; a hard failure
-       removing it still aborts before any register record vanishes, matching
-       the original delete-order guarantee. A missing blob is fine. The
-       tdoc-delete endpoint requires the admin's ID token. */
-    await deleteGovernmentIdBlob(governmentIdPath, auth);
-  }
-
-  const collectionName = role === 'buyer' ? COLLECTIONS.BUYERS : COLLECTIONS.SELLERS;
-  await deleteDoc(doc(db, collectionName, uid));
-  await deleteDoc(doc(db, COLLECTIONS.USERS, uid));
-
-  return { authDeleted: false };
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload?.error?.message || 'The seller decision could not be saved.');
+  return payload;
 }

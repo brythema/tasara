@@ -1,0 +1,74 @@
+/* Ask TASARA — floating, page-aware support assistant */
+.ask-tasara-root { position: fixed; right: 20px; bottom: 20px; z-index: 120; font-family: 'IBM Plex Sans', Arial, sans-serif; color: #202923; }
+.ask-tasara-launcher {
+  min-height: 54px; padding: 0 19px; border: 1px solid rgba(228,199,125,.38); border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer;
+  color: #f4efe3; background: linear-gradient(135deg,#17372e,#0d211c); box-shadow: 0 12px 34px rgba(9,25,20,.30);
+  font: 600 .9rem 'IBM Plex Sans',Arial,sans-serif; letter-spacing: .01em; transition: transform .22s ease, box-shadow .22s ease, background .22s ease;
+}
+.ask-tasara-launcher:hover { transform: translateY(-3px); box-shadow: 0 16px 38px rgba(9,25,20,.38); }
+.ask-tasara-launcher:focus-visible,.ask-tasara-panel button:focus-visible,.ask-tasara-panel a:focus-visible,.ask-tasara-panel input:focus-visible { outline: 3px solid #c9a75d; outline-offset: 3px; }
+.ask-tasara-launcher-icon { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #e5d2a1; color: #183329; font-size: 1rem; }
+.ask-tasara-launcher.is-open { background: #10251e; }
+.ask-tasara-panel {
+  position: absolute; right: 0; bottom: 68px; width: min(390px, calc(100vw - 28px)); height: min(590px, calc(100dvh - 112px)); box-sizing: border-box;
+  display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(26,54,43,.14); border-radius: 19px;
+  background: #fbfaf6; box-shadow: 0 24px 80px rgba(9,25,20,.25); animation: askTasaraIn .18s ease-out;
+}
+.ask-tasara-panel[hidden] { display: none; }
+@keyframes askTasaraIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.ask-tasara-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 17px; color: #f5f1e8; background: #17372e; }
+.ask-tasara-identity { min-width: 0; display: flex; align-items: center; gap: 11px; }
+.ask-tasara-avatar { width: 39px; height: 39px; flex: 0 0 39px; display: grid; place-items: center; border-radius: 50%; color: #17372e; background: #e5d2a1; font: 600 1.1rem 'Fraunces',Georgia,serif; }
+.ask-tasara-identity-text h2 { margin: 0; color: inherit; font: 600 1.05rem 'Fraunces',Georgia,serif; letter-spacing: .01em; }
+.ask-tasara-identity-text p { margin: 3px 0 0; color: rgba(245,241,232,.72); font-size: .72rem; }
+.ask-tasara-header-actions { display: flex; gap: 5px; }
+.ask-tasara-icon-button { width: 31px; height: 31px; border: 0; border-radius: 8px; background: rgba(255,255,255,.10); color: #fff; cursor: pointer; font: 500 1.2rem Arial,sans-serif; }
+.ask-tasara-icon-button:hover { background: rgba(255,255,255,.19); }
+.ask-tasara-context { min-height: 31px; display: flex; align-items: center; gap: 8px; padding: 0 17px; color: #54635b; background: #f0eee7; border-bottom: 1px solid #e5e2d8; font-size: .69rem; }
+.ask-tasara-context-dot { width: 7px; height: 7px; border-radius: 50%; background: #9c854b; box-shadow: 0 0 0 3px rgba(156,133,75,.13); }
+.ask-tasara-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 17px 14px 12px; scroll-behavior: smooth; }
+.ask-tasara-message { max-width: 94%; margin: 0 0 14px; }
+.ask-tasara-message-user { margin-left: auto; }
+.ask-tasara-message-label { margin: 0 0 5px 3px; color: #77837b; font-size: .66rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.ask-tasara-message-user .ask-tasara-message-label { text-align: right; margin-right: 3px; }
+.ask-tasara-bubble { padding: 11px 13px; border: 1px solid #e9e7df; border-radius: 13px 13px 13px 4px; background: #fff; color: #2e3831; font-size: .83rem; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ask-tasara-message-user .ask-tasara-bubble { border-color: #dfe8df; border-radius: 13px 13px 4px 13px; background: #eaf0e9; }
+.ask-tasara-source { display: inline-block; margin: 6px 0 0 3px; color: #667b69; font-size: .69rem; text-decoration: underline; text-underline-offset: 2px; }
+.ask-tasara-prompts { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin: 14px 0 17px; }
+.ask-tasara-prompts-caption { margin: 0 0 1px 2px; color: #727d74; font-size: .71rem; }
+.ask-tasara-prompt { max-width: 100%; padding: 8px 11px; border: 1px solid #d9dfd7; border-radius: 999px; background: #fff; color: #30473a; text-align: left; font: 500 .74rem 'IBM Plex Sans',Arial,sans-serif; cursor: pointer; }
+.ask-tasara-prompt:hover { border-color: #a8b7a7; background: #f1f5ef; }
+.ask-tasara-action-row { margin: -2px 0 15px; }
+.ask-tasara-whatsapp { display: inline-flex; align-items: center; justify-content: center; padding: 10px 13px; border-radius: 999px; background: #1f704c; color: #fff; text-decoration: none; font-size: .75rem; font-weight: 600; }
+.ask-tasara-whatsapp:hover { background: #195d3e; }
+.ask-tasara-release-note { margin: -5px 3px 15px; color: #7c704f; font-size: .68rem; line-height: 1.4; }
+.ask-tasara-form { padding: 11px 13px 10px; border-top: 1px solid #e9e6de; background: #fff; }
+.ask-tasara-input-wrap { display: flex; gap: 8px; }
+.ask-tasara-input { min-width: 0; flex: 1; height: 43px; padding: 0 12px; border: 1px solid #dcded6; border-radius: 10px; background: #fff; color: #202923; font: .82rem 'IBM Plex Sans',Arial,sans-serif; }
+.ask-tasara-input::placeholder { color: #929a92; }
+.ask-tasara-send { min-width: 61px; padding: 0 13px; border: 0; border-radius: 10px; background: #17372e; color: #fff; font: 600 .78rem 'IBM Plex Sans',Arial,sans-serif; cursor: pointer; }
+.ask-tasara-send:hover { background: #24513f; }
+.ask-tasara-note { margin: 8px 2px 0; color: #838b82; font-size: .63rem; line-height: 1.35; }
+@media (max-width: 520px) {
+  .ask-tasara-root { right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .ask-tasara-launcher { min-height: 50px; padding: 0 15px; font-size: .84rem; }
+  .ask-tasara-root.is-open {
+    position: fixed; top: var(--ask-visual-viewport-offset-top, 0px); right: 0; bottom: auto; left: 0;
+    width: 100vw; height: var(--ask-visual-viewport-height, 100dvh); box-sizing: border-box;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    background: rgba(8, 19, 14, .42); pointer-events: auto;
+  }
+  .ask-tasara-root.is-open .ask-tasara-launcher { display: none; }
+  .ask-tasara-root.is-open .ask-tasara-panel {
+    position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px;
+    width: auto; height: auto; max-height: none; border-radius: 16px; pointer-events: auto;
+  }
+  .ask-tasara-panel { width: min(390px, calc(100vw - 24px)); }
+  .ask-tasara-form { padding: 11px 13px max(10px, env(safe-area-inset-bottom)); }
+  .ask-tasara-input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .ask-tasara-launcher,.ask-tasara-panel { transition: none; animation: none; } .ask-tasara-messages { scroll-behavior: auto; } }
+
+/* Keep the informational assistant below blocking administrator dialogs. */
+.ask-tasara-admin { z-index: 80; }

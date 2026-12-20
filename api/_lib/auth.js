@@ -1,73 +1,147 @@
-/* Shared server-side auth for the tdoc endpoints. Every endpoint requires a
-   Firebase ID token; the read proxy additionally requires the admin custom
-   claim. Tokens arrive as an Authorization: Bearer header, or — for <img>
-   previews and downloads, which cannot set headers — a ?token= query
-   parameter.
+/* Shared server-side auth for ALL API endpoints (the /api/v1 wallet routes
+   and the tdoc document routes).
 
-   Verification follows Firebase's documented rules for ID tokens: RS256
-   signature against the securetoken service account's public certificates
-   (the same x509 map firebase-admin uses, cached with the endpoint's
-   max-age and refetched once on an unknown key id for rotation), issuer
-   https://securetoken.google.com/<project>, audience <project>, and jose's
-   expiry check. firebase-admin itself is deliberately NOT a dependency: its
-   jwks-rsa chain pulls an ESM-only jose that Vercel's function runtime
-   cannot require(). The project id is public web-config data. */
-import { createPublicKey } from 'node:crypto';
-import { jwtVerify } from 'jose';
+   Every token is verified with the Firebase Admin SDK
+   (auth.verifyIdToken(token, true)): RS256 signature, issuer/audience,
+   expiry, REVOKED-SESSION check and custom claims — one verifier for every
+   route, so a revoked session or a demoted admin is refused everywhere.
 
-const PROJECT_ID = 'tasara-2c9f4e';
-const CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+   Tokens arrive ONLY as an Authorization: Bearer header. The historical
+   ?token= query-parameter fallback was removed: an ID token in a URL leaks
+   into proxy logs, browser history and the Referer header of any subsequent
+   navigation. Document previews and downloads now fetch through the browser
+   with a normal Authorization header (see seller-documents.js), and the
+   tdoc responses additionally set Referrer-Policy: no-referrer.
 
-let certCache = { certs: null, expires: 0 };
+   The admin gate mirrors the Firestore rules: the admin custom claim AND the
+   live users/{uid}.role === 'admin' record must agree. */
+import { errors } from '../../backend/src/server/economy/errors.mjs';
+import { COLLECTIONS } from '../../backend/src/shared/constants.mjs';
+import { CURRENT_TERMS_VERSION, CURRENT_PRIVACY_VERSION, CURRENT_OMNI_POLICY_VERSION } from '../../backend/src/server/legal-acceptance-service.mjs';
 
-async function publicKeys() {
-  if (certCache.certs && Date.now() < certCache.expires) return certCache.certs;
-  const res = await fetch(CERTS_URL);
-  if (!res.ok) throw new Error(`public key fetch failed with ${res.status}`);
-  const certs = await res.json();
-  const maxAge = Number((res.headers.get('cache-control') || 'max-age=1800').match(/max-age=(\d+)/)?.[1] || 1800);
-  certCache = { certs, expires: Date.now() + maxAge * 1000 };
-  return certs;
-}
-
-function tokenKeyId(token) {
-  const headerPart = token.split('.')[0];
-  return JSON.parse(Buffer.from(headerPart, 'base64url').toString()).kid || '';
-}
-
-/* Returns { uid, admin } for a valid token, or null when absent/invalid. */
-export async function verifyRequestToken(req) {
+function extractBearerToken(req) {
   const header = req.headers.authorization || '';
-  const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  const queryToken = new URL(req.url, 'http://localhost').searchParams.get('token') || '';
-  const token = bearer || queryToken.trim();
-  if (!token) return null;
-  try {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const certs = await publicKeys();
-      const pem = certs[tokenKeyId(token)];
-      if (!pem) {
-        /* Unknown key id: the cache may predate a rotation — refetch once. */
-        if (attempt === 0) { certCache = { certs: null, expires: 0 }; continue; }
-        return null;
-      }
-      const { payload } = await jwtVerify(token, createPublicKey(pem), {
-        algorithms: ['RS256'],
-        issuer: `https://securetoken.google.com/${PROJECT_ID}`,
-        audience: PROJECT_ID
-      });
-      if (!payload.sub) return null;
-      return { uid: payload.sub, admin: payload.admin === true };
-    }
-    return null;
-  } catch (error) {
-    console.error('tdoc token verification failed:', error && error.code ? error.code : error && error.message);
-    return null;
+  if (!header.startsWith('Bearer ')) return '';
+  return header.slice(7).trim();
+}
+
+/* Verifies the bearer token with the Admin SDK (revocation checked) and
+   returns the trusted identity { uid, admin, email } or throws a 401 AppError. */
+export async function authenticateRequest(req, { auth }) {
+  if (!auth) {
+    throw errors.internal('Authentication is not configured.', new Error('missing auth dependency'));
   }
+  const token = extractBearerToken(req);
+  if (!token) throw errors.unauthenticated('Sign in to continue.');
+
+  try {
+    const decoded = await auth.verifyIdToken(token, true);
+    if (!decoded || !decoded.sub) throw new Error('token has no subject');
+    return {
+      uid: decoded.sub,
+      admin: decoded.admin === true,
+      email: decoded.email || null,
+      emailVerified: decoded.email_verified === true
+    };
+  } catch (error) {
+    if (error && error.name === 'AppError') throw error;
+    throw errors.unauthenticated('Your session has expired or is invalid. Please sign in again.');
+  }
+}
+
+/* Server-side account gate. Frontend dashboard routing is only a usability layer: every wallet, admin
+   and document API must independently require a confirmed email address, an open account and the
+   currently accepted policy versions. Registration and accept-terms are the only routes that
+   intentionally do not call this helper. */
+export async function requireCurrentLegalAcceptance(identity, { db } = {}) {
+  if (!identity?.uid || !db) throw errors.unauthenticated('Sign in to continue.');
+  if (identity.emailVerified !== true) {
+    throw errors.forbidden('Confirm your email address from the message we sent you before continuing.', 'EMAIL_NOT_VERIFIED');
+  }
+  const snapshot = await db.collection(COLLECTIONS.USERS).doc(identity.uid).get();
+  if (!snapshot.exists) throw errors.forbidden('Your TASARA account profile is not available.', 'PROFILE_REQUIRED');
+  const profile = snapshot.data();
+  if (profile.accountStatus === 'blocked') {
+    throw errors.forbidden('This TASARA account is blocked. Contact TASARA support.', 'ACCOUNT_BLOCKED');
+  }
+  if (profile.accountStatus === 'closed') {
+    throw errors.forbidden('This TASARA account has been closed.', 'ACCOUNT_CLOSED');
+  }
+  const current = profile.termsAccepted === true
+    && profile.termsVersion === CURRENT_TERMS_VERSION
+    && profile.privacyPolicyAccepted === true
+    && profile.privacyPolicyVersion === CURRENT_PRIVACY_VERSION
+    && profile.omniUseAcknowledged === true
+    && profile.omniUsePolicyVersion === CURRENT_OMNI_POLICY_VERSION;
+  if (!current) {
+    throw errors.forbidden('Review and accept the current TASARA Terms, Privacy Policy and Omni network-use restriction before continuing.', 'LEGAL_ACCEPTANCE_REQUIRED');
+  }
+  return profile;
+}
+
+/* The admin gate: the verified admin claim and the current users/{uid}.role === 'admin' record must
+   agree. A Firestore role change takes effect even while an older ID token still carries the claim. */
+export async function requireAdmin(identity, { db } = {}) {
+  if (!identity || identity.admin !== true) {
+    throw errors.forbidden('Administrator access is required for this action.', 'ADMIN_REQUIRED');
+  }
+  const profile = await requireCurrentLegalAcceptance(identity, { db });
+  if (profile.role !== 'admin') {
+    throw errors.forbidden('Administrator access is required for this action.', 'ADMIN_REQUIRED');
+  }
+  return true;
+}
+
+/* The tdoc-route convenience: authenticate + requireAdmin in one call. */
+export async function requireAdminIdentity(req, { auth, db }) {
+  const identity = await authenticateRequest(req, { auth });
+  await requireAdmin(identity, { db });
+  return identity;
 }
 
 /* The UID embedded in a seller-document path or blob URL. */
 export function documentOwnerUid(value) {
   const match = String(value).match(/seller-government-id\/([A-Za-z0-9_-]{6,128})\//);
   return match ? match[1] : '';
+}
+
+/* --------------------------------------------------------------------------
+   Private Vercel Blob host pinning.
+
+   Private Blob URLs use:
+   https://<store-id>.private.blob.vercel-storage.com/<pathname>
+   Government IDs must never be accepted from the public Blob host family or
+   from an arbitrary hostname.
+   -------------------------------------------------------------------------- */
+const PRIVATE_BLOB_HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.private\.blob\.vercel-storage\.com$/i;
+
+export function isAllowedBlobHost(url) {
+  const hostname = String(url?.hostname || '').toLowerCase();
+  if (!PRIVATE_BLOB_HOST.test(hostname)) return false;
+
+  // In deployed environments require the exact private store host. A family
+  // fallback is retained only for local/emulator tests where no Vercel store
+  // is configured; this prevents cross-store URLs from entering live records.
+  const configuredHost = String(process.env.BLOB_STORE_HOST || '').trim().toLowerCase();
+  if (configuredHost) return hostname === configuredHost;
+  return process.env.NODE_ENV !== 'production';
+}
+
+/* Standard hardened headers for the tdoc responses (government documents
+   must not linger in caches and must never leak a referer to the blob host). */
+export function applyDocumentResponseHeaders(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Robots-Tag', 'noindex');
+}
+
+/* Serialises an AppError the same way the /api/v1 routes do, and applies the
+   hardened document headers to the failure too. */
+export function sendAppError(res, error, { requestId } = {}) {
+  const appError = errors.from(error);
+  applyDocumentResponseHeaders(res);
+  const body = { error: appError.toJSON() };
+  if (requestId) body.error.requestId = requestId;
+  res.status(appError.status).json(body);
 }

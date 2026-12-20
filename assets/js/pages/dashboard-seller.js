@@ -1,15 +1,23 @@
 import { getFirebaseServices } from '../firebase/firebase-client.js';
-import { getCurrentProfile, observeAuth } from '../firebase/auth.js';
+import { getCurrentProfile, hasCurrentLegalAcceptance, observeAuth } from '../firebase/auth.js';
 import { ROLES, SELLER_STATUSES } from '../firebase/constants.js';
 import { observeSeller } from '../firebase/profiles.js';
 import { getSellerTier } from '../firebase/tiers.js';
-import { SELLER_TELEGRAM_URL } from '../firebase/firebase-config.js';
 import { uploadSellerGovernmentId } from '../firebase/seller-documents.js';
-import { saveMyDetails } from '../firebase/profile-edits.js';
+import { updateSellerDetails } from '../economy/economy-api.js';
 
 function setText(id, value) {
   const el = document.getElementById(id);
   if (el) el.textContent = value ?? '—';
+}
+/* A corrupt/unknown tier on one document must never break the whole
+   dashboard (mirrors the guard the admin register uses). */
+function tierOf(tier) {
+  try {
+    return getSellerTier(tier);
+  } catch (_) {
+    return null;
+  }
 }
 function showError(message) {
   const box = document.getElementById('sellerDashboardError');
@@ -30,27 +38,34 @@ function renderStatus(app) {
   const approved = app.status === SELLER_STATUSES.APPROVED;
   if (joinBtn) joinBtn.disabled = !approved;
   if (joinNote) joinNote.style.display = approved ? 'none' : 'block';
+  /* The wallet stays locked until an Administrator approves the account. */
+  const walletLaunch = document.getElementById('walletLaunch');
+  if (walletLaunch) {
+    walletLaunch.classList.toggle('is-locked', !approved);
+    walletLaunch.setAttribute('aria-disabled', String(!approved));
+    walletLaunch.tabIndex = approved ? 0 : -1;
+    const label = document.getElementById('walletLaunchLabel');
+    if (label) label.textContent = approved ? 'Open wallet' : 'Locked until approved';
+  }
 
   pill.className = 'status-pill';
   if (app.status === SELLER_STATUSES.APPROVED) {
     pill.classList.add('status-live');
     pill.innerHTML = '<span class="status-dot"></span> Approved — your Merchant Steward access is active';
-    copy.textContent = 'Your application has been approved by a TASARA Administrator. Your seller status is now live.';
+    copy.textContent = 'Your application has been approved by a TASARA Administrator. Your Merchant Steward status is now active.';
     approvedArea?.classList.add('show');
-    uploadArea?.classList.remove('show');
   } else if (app.status === SELLER_STATUSES.REJECTED) {
     pill.classList.add('status-rejected');
     pill.innerHTML = '<span class="status-dot"></span> Application not approved';
     copy.textContent = 'An Administrator reviewed the application and it was not approved.';
     approvedArea?.classList.remove('show');
-    uploadArea?.classList.add('show');
   } else {
     pill.classList.add('status-pending');
     pill.innerHTML = '<span class="status-dot"></span> Awaiting Administrator approval';
     copy.textContent = 'Your application is pending review. Full Merchant Steward access remains locked until an Administrator approves it.';
     approvedArea?.classList.remove('show');
-    uploadArea?.classList.add('show');
   }
+  uploadArea?.classList.add('show');
 
   if (note) {
     note.textContent = app.reviewNote ? `Administrator note: ${app.reviewNote}` : '';
@@ -74,7 +89,6 @@ onReady(async () => {
        are prefilled from the users doc at boot; the business fields are
        prefilled once from the live seller snapshot so a live re-render never
        clobbers a half-typed edit. */
-    let lastSellerStatus = null;
     let businessFieldsPrefilled = false;
     const editName = document.getElementById('editName');
     const editPhone = document.getElementById('editPhone');
@@ -85,6 +99,10 @@ onReady(async () => {
     const editNote = document.getElementById('editDetailsNote');
     const editCard = document.getElementById('editDetailsCard');
     const editToggle = document.getElementById('editDetailsToggle');
+    const dashboardIdUpload = document.getElementById('dashboardIdUpload');
+    const dashboardUploadBtn = document.getElementById('dashboardUploadBtn');
+    const dashboardUploadFilename = document.getElementById('dashboardUploadFilename');
+    const sellerUploadStatus = document.getElementById('sellerUploadStatus');
     const prefillBusiness = app => {
       if (businessFieldsPrefilled || !app) return;
       businessFieldsPrefilled = true;
@@ -102,10 +120,68 @@ onReady(async () => {
       else editToggle.focus();
     });
 
+    editBtn?.addEventListener('click', async () => {
+      const note = message => { if (editNote) editNote.textContent = message; };
+      editBtn.disabled = true;
+      editBtn.textContent = 'Saving…';
+      try {
+        await updateSellerDetails({
+          name: editName.value,
+          phone: editPhone.value,
+          address: editAddress.value,
+          businessName: editBizName.value,
+          businessLocation: editBizLoc.value
+        });
+        setText('rowName', editName.value.trim());
+        setText('rowPhone', editPhone.value.trim());
+        setText('rowAddress', editAddress.value.trim());
+        note('Details saved. Your account is pending until an Administrator approves the change.');
+      } catch (error) {
+        note(error.message || 'Could not save your details.');
+      } finally {
+        editBtn.disabled = false;
+        editBtn.textContent = 'Save details';
+      }
+    });
+
+    dashboardIdUpload?.addEventListener('change', () => {
+      if (dashboardUploadFilename) dashboardUploadFilename.textContent = dashboardIdUpload.files?.[0]?.name || '';
+      if (sellerUploadStatus) { sellerUploadStatus.hidden = true; sellerUploadStatus.textContent = ''; }
+    });
+
+    dashboardUploadBtn?.addEventListener('click', async () => {
+      const user = services.auth.currentUser;
+      const file = dashboardIdUpload?.files?.[0];
+      if (!user) return showError('Your session has ended. Sign in again.');
+      if (!file) return showError('Choose a government-issued ID file before uploading.');
+      dashboardUploadBtn.disabled = true;
+      dashboardUploadBtn.textContent = 'Uploading securely…';
+      clearError();
+      if (sellerUploadStatus) { sellerUploadStatus.hidden = true; sellerUploadStatus.textContent = ''; }
+      try {
+        const result = await uploadSellerGovernmentId({ ...services, uid: user.uid, file });
+        if (sellerUploadStatus) {
+          const deliveryMessage = result.emailStatus === 'sent'
+            ? 'A confirmation email has been sent.'
+            : 'The confirmation email is queued for delivery; your dashboard status is authoritative.';
+          sellerUploadStatus.textContent = `${result.optimized ? 'Your ID image was optimised on your device before upload. ' : ''}Your verification document was received. ${deliveryMessage}`;
+          sellerUploadStatus.hidden = false;
+        }
+        if (dashboardIdUpload) dashboardIdUpload.value = '';
+        if (dashboardUploadFilename) dashboardUploadFilename.textContent = '';
+      } catch (error) {
+        showError(error.message || 'The verification document could not be uploaded. Please try again.');
+      } finally {
+        dashboardUploadBtn.disabled = false;
+        dashboardUploadBtn.textContent = 'Upload document';
+      }
+    });
+
     observeAuth(services, async user => {
       if (!user) return window.location.replace('login.html');
       const profile = await getCurrentProfile(services);
       if (!profile) return window.location.replace('login.html');
+      if (!hasCurrentLegalAcceptance(profile)) return window.location.replace('accept-terms.html');
       if (profile.role !== ROLES.SELLER) {
         return window.location.replace(profile.role === ROLES.BUYER ? 'dashboard-buyer.html' : 'dashboard-admin.html');
       }
@@ -121,89 +197,19 @@ onReady(async () => {
 
       const unsubscribe = observeSeller({ ...services, uid: user.uid }, app => {
         if (!app) return showError('Your seller application record could not be found.');
-        const tier = getSellerTier(app.tier);
+        const tier = tierOf(app.tier);
         setText('rowBizName', app.businessName);
         setText('rowBizLoc', app.businessLocation);
-        setText('rowTier', `Tier ${tier.id} — ${tier.name}`);
-        setText('rowStake', tier.stakeDisplay);
-        setText('rowOmni', tier.omniDisplay);
+        setText('rowTier', tier ? `Tier ${tier.id} — ${tier.name}` : (app.tier ? `Tier ${app.tier}` : 'Tier —'));
         setText('rowFile', app.governmentIdPath ? `${app.governmentIdName || 'Uploaded'} ✓` : 'Not yet uploaded');
-        setText('tierNameTag', app.status === SELLER_STATUSES.APPROVED ? tier.name : `${tier.name} · ${app.status}`);
+        setText('tierNameTag', app.status === SELLER_STATUSES.APPROVED
+          ? (tier ? tier.name : 'Approved')
+          : `${tier ? tier.name : 'Application'} · ${app.status}`);
         renderStatus(app);
-        lastSellerStatus = app.status;
         prefillBusiness(app);
       }, showError);
       window.addEventListener('pagehide', unsubscribe, { once: true });
-    });
 
-    const upload = document.getElementById('dashboardIdUpload');
-    const uploadBtn = document.getElementById('dashboardUploadBtn');
-    const uploadName = document.getElementById('dashboardUploadFilename');
-    upload?.addEventListener('change', () => {
-      uploadName.textContent = upload.files?.[0]?.name || '';
-    });
-    uploadBtn?.addEventListener('click', async () => {
-      clearError();
-      if (!upload.files?.[0]) return showError('Choose a government-issued ID file first.');
-      try {
-        const user = services.auth.currentUser;
-        if (!user) throw new Error('Your session has ended. Please sign in again.');
-        uploadBtn.disabled = true;
-        uploadBtn.textContent = 'Uploading…';
-        await uploadSellerGovernmentId({ ...services, uid: user.uid, file: upload.files[0] });
-        upload.value = '';
-        uploadName.textContent = 'Uploaded ✓';
-      } catch (error) {
-        showError(error.message || 'Upload failed.');
-      } finally {
-        uploadBtn.disabled = false;
-        uploadBtn.textContent = 'Upload document';
-      }
-    });
-
-    /* Edit-details save. Personal fields were prefilled at boot; business
-       fields from the first live snapshot (see declarations above). */
-    editBtn?.addEventListener('click', async () => {
-      clearError();
-      editNote.textContent = '';
-      const user = services.auth.currentUser;
-      if (!user) return showError('Your session has ended. Please sign in again.');
-      const resubmitting = lastSellerStatus !== SELLER_STATUSES.PENDING;
-      try {
-        editBtn.disabled = true;
-        editBtn.textContent = 'Saving…';
-        await saveMyDetails({
-          ...services,
-          uid: user.uid,
-          role: ROLES.SELLER,
-          changes: {
-            name: editName.value,
-            phone: editPhone.value,
-            address: editAddress.value,
-            businessName: editBizName.value,
-            businessLocation: editBizLoc.value
-          }
-        });
-        editNote.textContent = resubmitting
-          ? 'Saved — your details were sent to an Administrator for re-review.'
-          : 'Details saved.';
-      } catch (error) {
-        showError(error.message || 'Could not save your details.');
-      } finally {
-        editBtn.disabled = false;
-        editBtn.textContent = 'Save details';
-      }
-    });
-
-    /* Open synchronously inside the click: a delayed window.open is treated
-       as a weaker user gesture and can be popup-blocked. Only approved
-       sellers may reach the community; renderStatus() keeps the button
-       disabled until the live status snapshot says approved. */
-    document.getElementById('joinSellerBtn')?.addEventListener('click', () => {
-      const btn = document.getElementById('joinSellerBtn');
-      if (btn.disabled) return;
-      btn.classList.add('tilted');
-      window.open(SELLER_TELEGRAM_URL, '_blank', 'noopener');
     });
   } catch (error) {
     console.error(error);

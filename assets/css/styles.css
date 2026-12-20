@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
    TASARA — Premium Design System v4
    African economic infrastructure × editorial luxury
    Navy / Ivory / Gold. Fraunces + IBM Plex Sans.
@@ -100,6 +100,29 @@ body {
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 @media (min-width: 768px) { .wrap { padding: 0 40px; } }
 
+
+/* Horizontal overflow guard: clip the document edge without creating a new
+   scroll container, so fixed/sticky interface elements keep their behaviour. */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+@supports not (overflow-x: clip) {
+  html, body { overflow-x: hidden; }
+}
+img, svg, video, canvas, iframe { max-width: 100%; }
+img { height: auto; }
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll > table { width: 100%; max-width: 100%; border-collapse: collapse; }
+.table-scroll > table th,
+.table-scroll > table td { overflow-wrap: anywhere; }
+
 /* ============================================================
    TYPOGRAPHY
    ============================================================ */
@@ -117,15 +140,6 @@ h4 { font-size: clamp(1rem, 2vw, 1.2rem); line-height: 1.3; }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 2px; }
-
-/* Micro label (eyebrow-style) */
-.micro-label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--cyan);
-}
 
 /* Section eyebrow */
 .eyebrow {
@@ -166,8 +180,14 @@ button { font-family: inherit; cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
   height: 64px;
 }
+body[data-page="signup"] .topbar-inner,
+body[data-page="login"] .topbar-inner { height: auto; min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
+body[data-page="signup"] .topbar-link,
+body[data-page="login"] .topbar-link { min-width: 0; max-width: 60%; white-space: normal; overflow-wrap: anywhere; text-align: right; line-height: 1.25; font-size: clamp(0.72rem, 2.8vw, 0.84rem); }
 @media (min-width: 768px) { .topbar-inner { height: 72px; } }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand img { height: 26px; width: auto; display: block; }
@@ -245,8 +265,6 @@ body.menu-open { overflow: hidden; }
 }
 .btn-primary:hover { transform: translateY(-2px); box-shadow: var(--shadow-gold-lg); }
 .btn-primary:active { transform: scale(0.98); }
-.btn-navy { background: var(--navy); color: var(--ivory); }
-.btn-navy:hover { background: var(--navy-mid); }
 .btn-ghost {
   background: transparent; color: var(--navy);
   border: 1.5px solid var(--navy);
@@ -270,14 +288,6 @@ body.menu-open { overflow: hidden; }
 .img-poster img {
   width: 100%; height: auto; display: block;
 }
-.img-caption {
-  font-size: 0.78rem;
-  color: var(--navy-soft);
-  font-style: italic;
-  margin-top: 10px;
-  text-align: center;
-}
-
 /* ============================================================
    SECTION BASE
    ============================================================ */
@@ -381,14 +391,6 @@ body.menu-open { overflow: hidden; }
 }
 @media (min-width: 760px) {
   .hero-inner { padding: 0 40px 90px; }
-}
-.hero-eyebrow {
-  color: var(--gold-soft);
-  font-weight: 600;
-  font-size: 0.76rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  margin-bottom: 12px;
 }
 .hero-title {
   color: var(--ivory);
@@ -534,29 +536,6 @@ body.menu-open { overflow: hidden; }
   font-size: 0.90rem; color: var(--navy-soft); margin-top: 6px;
   max-width: 34ch; margin-left: auto; margin-right: auto;
 }
-
-/* ============================================================
-   TESTIMONIALS — Portrait grid
-   ============================================================ */
-.section-testimonials {
-  background: var(--ivory);
-  padding: 64px 0;
-}
-.testimonials-grid {
-  display: grid; grid-template-columns: 1fr; gap: 20px;
-  max-width: 800px; margin: 0 auto;
-}
-@media (min-width: 700px) { .testimonials-grid { grid-template-columns: 1fr 1fr; } }
-.testimonial-card {
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 14px;
-  box-shadow: var(--shadow-md);
-  transition: all 0.4s var(--ease-out-expo);
-}
-.testimonial-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-xl); }
-.testimonial-card img { width: 100%; height: auto; border-radius: var(--radius); display: block; }
 
 /* ============================================================
    DIAGNOSIS QUOTE
@@ -707,37 +686,6 @@ body.menu-open { overflow: hidden; }
 .stat-label { font-size: 0.78rem; color: rgba(242, 238, 227, 0.75); margin-top: 4px; font-weight: 500; }
 
 /* ============================================================
-   FLOATING COMMUNITY PILL
-   ============================================================ */
-.float-community {
-  position: fixed; bottom: 18px; right: 18px; z-index: 60;
-  background: var(--glass-dark);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-  color: var(--ivory); text-decoration: none;
-  padding: 11px 16px; border-radius: 26px;
-  font-size: 0.82rem; font-weight: 600;
-  border: 1px solid var(--glass-dark-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  display: inline-flex; align-items: center; gap: 7px;
-  transition: all 0.4s var(--ease-out-expo);
-  max-width: calc(100vw - 36px); overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap;
-}
-.float-community:hover { transform: translateY(-3px); border-color: var(--gold-muted, rgba(184, 150, 46, 0.5)); }
-.float-community .dot-live {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--gold-soft);
-  box-shadow: 0 0 0 0 rgba(228, 199, 125, 0.6);
-  animation: pulse-dot 2.2s infinite; flex-shrink: 0;
-}
-@keyframes pulse-dot {
-  0% { box-shadow: 0 0 0 0 rgba(228, 199, 125, 0.55); }
-  70% { box-shadow: 0 0 0 8px rgba(228, 199, 125, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(228, 199, 125, 0); }
-}
-
-/* ============================================================
    UTILITY CLASSES
    ============================================================ */
 .text-center { text-align: center; }
@@ -746,9 +694,7 @@ body.menu-open { overflow: hidden; }
 .max-w-760 { max-width: 760px; }
 .max-w-720 { max-width: 720px; }
 .max-w-800 { max-width: 800px; }
-.max-w-56ch { max-width: 56ch; }
 .btn-sm { padding: 9px 18px; font-size: 0.85rem; }
-.img-chapter-credit-wrap { padding: 20px 24px 0; text-align: center; }
 .btn-column { display: flex; flex-direction: column; gap: 12px; max-width: 280px; margin: 24px auto 0; }
 .hero-title-inline { max-width: 16ch; margin: 0 auto 16px; }
 .hero-title-14ch { max-width: 14ch; margin: 0 auto 16px; }
@@ -780,6 +726,7 @@ body.menu-open { overflow: hidden; }
    AUTH PAGES
    ============================================================ */
 .auth-shell {
+  width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
   min-height: 60vh;
   display: flex; flex-direction: column; justify-content: flex-start;
   padding: 32px 16px 56px;
@@ -811,34 +758,11 @@ body.menu-open { overflow: hidden; }
 .loop svg { width: 100%; height: 100%; }
 .loop-caption { max-width: 32ch; text-align: center; color: var(--navy-soft); font-size: 0.92rem; }
 .loop-caption b { color: var(--navy); font-weight: 600; }
-.loop-mini-auth { width: 52px; height: 52px; margin: 0 auto 16px; }
-.loop-mini-auth svg { width: 100%; height: 100%; }
-.auth-col { padding: 0 0 8px; }
+.auth-col { min-width: 0; max-width: 100%; padding: 0 0 8px; }
+.auth-col .card { min-width: 0; max-width: 100%; box-sizing: border-box; }
 @media (min-width: 960px) { .auth-col { padding: 0; } }
 .auth-title { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.14; letter-spacing: -0.01em; color: var(--navy); }
 .auth-sub { color: var(--navy-soft); margin-top: 10px; font-size: 0.94rem; max-width: 42ch; line-height: 1.6; }
-
-/* Flip card */
-.flip-scene { perspective: 1600px; margin-top: 28px; }
-.flip-card {
-  position: relative; width: 100%; min-height: 440px;
-  transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(.4,.2,.2,1);
-}
-.flip-card.is-flipped { transform: rotateY(180deg); }
-.flip-face {
-  position: absolute; inset: 0; backface-visibility: hidden;
-  border-radius: var(--radius-lg); padding: 28px 24px;
-  box-shadow: var(--shadow-xl); border: 1px solid var(--line-strong);
-}
-.flip-face.front { background: var(--white); }
-.flip-face.back {
-  background: var(--navy); border-color: var(--navy-mid);
-  transform: rotateY(180deg); color: var(--ivory);
-}
-.flip-face.back h2, .flip-face.back .card-kicker { color: var(--gold-soft); }
-.flip-face.back .field label { color: var(--gold-soft); }
-.flip-face.back .field input { background: var(--navy-mid); border-color: rgba(228, 199, 125, 0.25); color: var(--ivory); }
-.flip-face.back .helper { color: rgba(242, 238, 227, 0.65); }
 
 /* Card */
 .card {
@@ -855,22 +779,28 @@ body.menu-open { overflow: hidden; }
 }
 .card-kicker { font-size: 0.76rem; font-weight: 600; color: var(--cyan); margin-bottom: 6px; letter-spacing: 0.06em; text-transform: uppercase; }
 
-/* Role toggle */
+/* Role toggle: compact on wider screens, equal-width on phones. */
 .role-toggle {
-  display: inline-flex; background: var(--ivory-deep);
+  display: inline-flex; width: auto; max-width: 100%; min-width: 0; box-sizing: border-box; background: var(--ivory-deep);
   border: 1px solid var(--line); border-radius: 999px;
   padding: 3px; gap: 2px; margin-top: 18px;
 }
 .role-toggle button {
-  border: none; background: transparent; cursor: pointer;
+  flex: 0 1 auto; min-width: 0; border: none; background: transparent; cursor: pointer;
   padding: 9px 16px; border-radius: 999px;
   font-size: 0.84rem; font-weight: 600; color: var(--navy-soft);
-  transition: all 0.3s var(--ease-out-expo); white-space: nowrap;
+  line-height: 1.3; text-align: center; white-space: nowrap;
+  transition: all 0.3s var(--ease-out-expo);
 }
 .role-toggle button.active { background: var(--navy); color: var(--ivory); box-shadow: 0 3px 10px rgba(10, 35, 66, 0.22); }
+@media (max-width: 767px) {
+  body[data-page="signup"], body[data-page="login"] { touch-action: pan-y; }
+  .role-toggle { display: flex; width: 100%; }
+  .role-toggle button {
+    flex: 1 1 0; padding: 9px 10px; white-space: normal; overflow-wrap: anywhere;
+  }
+}
 
-/* Mode switch */
-.mode-switch { display: flex; align-items: center; gap: 10px; margin-top: 20px; font-size: 0.86rem; color: var(--navy-soft); }
 .switch {
   position: relative; width: 44px; height: 24px;
   background: var(--ivory-deep); border: 1px solid var(--line-strong);
@@ -1032,7 +962,6 @@ body.admin-theme { background: linear-gradient(165deg, var(--navy-deep) 0%, var(
    ============================================================ */
 .dash-shell { padding: 24px 0 100px; }
 .dash-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
-.dash-greeting { font-size: clamp(1.3rem, 4vw, 1.7rem); color: var(--ivory); }
 .dash-role-tag {
   display: inline-block; font-size: 0.72rem; font-weight: 600;
   padding: 4px 10px; border-radius: var(--radius);
@@ -1080,26 +1009,12 @@ body.admin-theme { background: linear-gradient(165deg, var(--navy-deep) 0%, var(
 .community-cta[disabled] { cursor: not-allowed; opacity: 0.5; }
 .community-cta[disabled]:hover { transform: none; }
 
-/* ============================================================
-   PHOTO FRAME — universal "show the whole image, blend the color"
-   treatment. Two stacked copies of the same photo: one blurred
-   and darkened as a full-bleed color-matched backdrop (so the
-   frame is never empty letterboxing), one shown whole via
-   object-fit:contain — never cropped, never stretched.
-   ============================================================ */
-/* ============================================================
-   PHOTO FRAME — full-bleed photographic treatment. The image
-   fills its section edge-to-edge (object-fit: cover) so it always
-   reads as a genuine full hero image, with a navy scrim for text
-   legibility and a subtle color-matched tone so it sits naturally
-   against the palette.
-   ============================================================ */
+/* Shared photographic framing for hero and full-bleed image sections. */
 .photo-frame { position: relative; overflow: hidden; background: var(--navy-deep); }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
 }
-.photo-frame .frame-bg { display: none; }
 .photo-frame .frame-fg {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   width: 100%; height: 100%;
@@ -1167,40 +1082,11 @@ body.admin-theme { background: linear-gradient(165deg, var(--navy-deep) 0%, var(
 .image-chapter img {
   width: 100%; height: auto; display: block;
 }
-.image-chapter-credit {
-  font-size: 0.72rem; color: var(--navy-soft);
-  letter-spacing: 0.08em; text-transform: uppercase;
-  margin-top: 10px; text-align: center;
-}
 .image-chapter.major {
   width: 100%;
   height: 82vh;
   overflow: hidden;
   position: relative;
-}
-.image-chapter.major .image-chapter-credit {
-  position: absolute;
-  bottom: 16px;
-  left: 24px;
-  font-size: 0.72rem;
-  color: rgba(242, 238, 227, 0.7);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  background: rgba(9, 31, 63, 0.6);
-  padding: 6px 12px;
-  border-radius: var(--radius);
-  backdrop-filter: blur(8px);
-  margin-top: 0;
-  text-align: left;
-  z-index: 2;
-}
-.image-chapter.major .chapter-caption {
-  position: absolute; left: 0; right: 0; bottom: 34px; z-index: 2;
-  text-align: center; padding: 0 24px;
-}
-.image-chapter.major .chapter-caption .eyebrow { color: var(--gold-soft); }
-.image-chapter.major .chapter-caption h3 {
-  color: var(--ivory); font-size: clamp(1.2rem, 3vw, 1.7rem); max-width: 40ch; margin: 0 auto;
 }
 
 /* ============================================================
@@ -1228,14 +1114,7 @@ body.admin-theme { background: linear-gradient(165deg, var(--navy-deep) 0%, var(
   color: var(--ivory);
 }
 .story-band .eyebrow { position: relative; z-index: 1; color: var(--gold-soft); }
-.story-band .story-sub {
-  position: relative; z-index: 1;
-  color: rgba(242,238,227,0.68); max-width: 48ch; margin: 14px auto 0; font-size: 0.96rem;
-}
-
-/* ============================================================
-   STAT BAND — replaces poster-testimonial grid on the homepage
-   ============================================================ */
+/* Homepage statistics band. */
 .stat-band { background: var(--ivory-deep); padding: 64px 0; }
 .stat-band .stat-strip { margin-top: 8px; }
 
@@ -1289,8 +1168,6 @@ body.admin-theme { background: linear-gradient(165deg, var(--navy-deep) 0%, var(
   .stat-strip { grid-template-columns: 1fr 1fr !important; }
   .layers-grid { grid-template-columns: 1fr !important; }
   .poster-grid { grid-template-columns: 1fr !important; }
-  .testimonials-grid { grid-template-columns: 1fr !important; }
-  .conversations-grid { grid-template-columns: 1fr !important; }
 }
 /* ============================================================
    TASARA account-state refinements
@@ -1338,3 +1215,44 @@ body.admin-theme { background: linear-gradient(165deg, var(--navy-deep) 0%, var(
 
 
 
+
+
+/* Registration legal acknowledgements: visible, readable and deliberately
+   separated so the visitor actively accepts both the legal terms and the
+   closed-network Omni restriction. */
+.legal-acceptance {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0 18px;
+  padding: 16px;
+  border: 1px solid rgba(10, 35, 66, 0.16);
+  border-radius: 14px;
+  background: rgba(10, 35, 66, 0.035);
+}
+.legal-check {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin: 0;
+  color: #26384b;
+  font-size: .88rem;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.legal-check input {
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: #0a2342;
+}
+.legal-check a { color: #805f13; text-decoration: underline; text-underline-offset: 2px; }
+.legal-check strong { color: #0a2342; }
+
+/* Required legal acceptance page */
+.success-banner{display:block;padding:12px 14px;border-radius:12px;background:#e7f5ed;color:#145b36;border:1px solid #b7dfc7;font-size:.92rem;margin-top:14px}
+.legal-acceptance{display:grid;gap:12px;margin-top:16px;padding:16px;border:1px solid rgba(10,35,66,.14);border-radius:14px;background:rgba(10,35,66,.025)}
+.legal-check{display:flex;align-items:flex-start;gap:11px;line-height:1.55;font-size:.92rem}
+.legal-check input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:var(--navy)}
+.legal-check a{font-weight:600;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
+.legal-check strong{font-weight:700}

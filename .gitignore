@@ -4,3 +4,9 @@
 node_modules/
 !backend/.env.example
 .DS_Store
+
+# Firebase Emulator Suite local debug output
+backend/firestore-debug.log
+
+.vercel
+.env*

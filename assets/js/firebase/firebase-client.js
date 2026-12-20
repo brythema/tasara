@@ -1,7 +1,6 @@
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { getStorage } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
 import { firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
 
 let services;
@@ -13,11 +12,12 @@ export function getFirebaseServices() {
 
   if (!services) {
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    // Storage is deliberately absent: the government-ID document store moved
+    // to the Vercel Blob store via the same-origin api/tdoc-* endpoints.
     services = Object.freeze({
       app,
       auth: getAuth(app),
-      db: getFirestore(app),
-      storage: getStorage(app)
+      db: getFirestore(app)
     });
   }
 

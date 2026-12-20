@@ -1,3 +1,13 @@
-# Server-side tooling and local artifacts should not be served publicly.
-backend/
 .mimosa/
+backend/node_modules/
+backend/scripts/
+backend/docs/
+backend/.firebase/
+backend/.env
+backend/.env.*
+backend/service-account*.json
+backend/*service-account*.json
+backend/*.log
+
+# Tests and fixtures never ship to the deployment.
+backend/test/

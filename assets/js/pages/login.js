@@ -1,5 +1,5 @@
 import { getFirebaseServices } from '../firebase/firebase-client.js';
-import { getCurrentProfile, getUserFriendlyAuthError, observeAuth, resetPassword, signIn } from '../firebase/auth.js';
+import { getCurrentProfile, getUserFriendlyAuthError, hasCurrentLegalAcceptance, observeAuth, resetPassword, signIn } from '../firebase/auth.js';
 import { ROLES } from '../firebase/constants.js';
 
 const REDIRECTS = Object.freeze({
@@ -19,6 +19,10 @@ function clearError(box) {
 }
 
 function redirectForRole(profile) {
+  if (!hasCurrentLegalAcceptance(profile)) {
+    window.location.replace('accept-terms.html');
+    return;
+  }
   const target = REDIRECTS[profile?.role];
   if (target) window.location.replace(target);
 }
@@ -42,7 +46,8 @@ onReady(async () => {
       if (!user) return;
       try {
         const profile = await getCurrentProfile(services);
-        if (profile) redirectForRole(profile);
+        if (!profile) return;
+        redirectForRole(profile);
       } catch (error) {
         console.error(error);
       }

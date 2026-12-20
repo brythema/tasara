@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091F3F">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Omni wallet — TASARA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/wallet.css">
+  <link rel="stylesheet" href="assets/css/ask-tasara.css">
+</head>
+<body class="wallet-page" data-page="wallet">
+  <div class="wallet-app-shell">
+    <aside class="wallet-sidebar" aria-label="Wallet navigation">
+      <a class="wallet-brand" href="index.html" aria-label="TASARA home">
+        <img src="assets/img/logo.png" alt="">
+        <span>TASARA</span>
+      </a>
+
+      <div class="wallet-sidebar-label">YOUR WALLET</div>
+      <nav class="wallet-side-nav">
+        <button type="button" class="wallet-nav-item active" data-wallet-view="overview" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M8 14h3"/></svg>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="wallet-nav-item" data-wallet-view="send">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+          <span>Send Omni</span>
+        </button>
+        <button type="button" class="wallet-nav-item" data-wallet-view="receive">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7 17 17M7 17h10V7"/></svg>
+          <span>Receive Omni</span>
+        </button>
+        <button type="button" class="wallet-nav-item" data-wallet-view="activity">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="7" cy="5" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="19" r="1" fill="currentColor" stroke="none"/></svg>
+          <span>Transactions</span>
+        </button>
+      </nav>
+
+      <div class="wallet-sidebar-bottom">
+        <div class="wallet-sidebar-note">
+          <span class="wallet-note-mark">i</span>
+          <p>Omni is a TASARA network-only coin. It is not a financial instrument and can be used or transferred only within TASARA.</p>
+        </div>
+        <a class="wallet-back-link wallet-treasury-link" id="sidebarTreasuryLink" href="treasury.html" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>
+          <span>Treasury</span>
+        </a>
+        <a class="wallet-back-link" id="sidebarDashboardLink" href="dashboard-buyer.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 18-6-6 6-6M8 12h12"/></svg>
+          <span>Back to dashboard</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="wallet-main-column">
+      <header class="wallet-header">
+        <div class="wallet-header-left">
+          <a class="wallet-mobile-brand" href="index.html"><img src="assets/img/logo.png" alt="TASARA"><span>TASARA</span></a>
+          <div class="wallet-header-divider"></div>
+          <div class="wallet-header-context">
+            <span class="wallet-header-eyebrow" id="walletRoleLabel">MEMBER WALLET</span>
+            <strong>Omni wallet</strong>
+          </div>
+        </div>
+        <div class="wallet-header-right">
+          <span class="wallet-member-name" id="walletMemberName">Member</span>
+          <button type="button" class="wallet-refresh" id="walletRefreshBtn" aria-label="Refresh wallet" title="Refresh wallet">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg>
+            <span>Refresh</span>
+          </button>
+          <a class="wallet-header-link" id="headerTreasuryLink" href="treasury.html" hidden>Treasury</a>
+          <a class="wallet-header-link" id="headerDashboardLink" href="dashboard-buyer.html">Dashboard</a>
+          <button type="button" class="wallet-logout" id="logoutLink">Log out</button>
+        </div>
+      </header>
+
+      <main class="wallet-content" id="walletContent">
+        <div class="wallet-page-heading">
+          <div>
+            <div class="eyebrow">TASARA · OMNI</div>
+            <h1 id="walletPageTitle">Your wallet, in one place.</h1>
+            <p id="walletPageSubtitle">View your balance, send Omni and keep track of every transaction.</p>
+          </div>
+          <span class="wallet-network-badge"><span></span> TASARA network</span>
+        </div>
+
+        <div class="wallet-global-error" id="walletGlobalError" role="alert" hidden>
+          <span id="walletGlobalErrorText"></span>
+          <button type="button" id="walletRetryBtn">Try again</button>
+        </div>
+        <div class="wallet-loading" id="walletLoading" role="status">
+          <span class="wallet-spinner" aria-hidden="true"></span>
+          <span>Loading your wallet…</span>
+        </div>
+
+        <section class="wallet-pending-state" id="walletPendingState" hidden>
+          <div class="wallet-pending-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9l6 3"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <div class="eyebrow">WALLET ACCESS</div>
+          <h2>Your wallet is not active yet.</h2>
+          <p id="walletPendingMessage">Your wallet becomes available once your Merchant Steward application has been approved by a TASARA Administrator. This page updates automatically when that happens.</p>
+          <a class="btn btn-primary" id="pendingDashboardLink" href="dashboard-seller.html">Return to dashboard</a>
+        </section>
+
+        <div class="wallet-frozen-notice" id="walletFrozenNotice" role="status" hidden>
+          <strong>This wallet is frozen.</strong>
+          <span>Sending and receiving are paused and your balance has not changed. Contact TASARA support if you need help.</span>
+        </div>
+
+        <div class="wallet-views" id="walletViews" hidden>
+          <!-- OVERVIEW -->
+          <section class="wallet-view is-active" id="walletViewOverview" aria-labelledby="overviewTitle">
+            <div class="wallet-balance-card">
+              <div class="wallet-balance-card-glow" aria-hidden="true"></div>
+              <div class="wallet-balance-topline">
+                <div>
+                  <div class="wallet-card-kicker">AVAILABLE BALANCE</div>
+                  <div class="wallet-coin-title"><img class="wallet-coin-symbol" src="assets/img/omni-mark.webp" width="40" height="40" alt=""><span>Omni</span><span class="wallet-live-chip" id="walletStatus">Active wallet</span></div>
+                </div>
+                <button type="button" class="wallet-visibility-btn" id="toggleBalance" aria-pressed="false" aria-label="Hide balance">
+                  <svg class="wallet-eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+                  <svg class="wallet-eye-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.6M6.2 6.8C3.8 8.4 2.5 12 2.5 12s3.4 6 9.5 6c1.1 0 2.1-.2 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
+              <div class="wallet-balance-value" id="walletBalance">— <span>OMNI</span></div>
+              <div class="wallet-balance-caption">Your current Omni balance on TASARA</div>
+              <div class="wallet-balance-rule"></div>
+              <div class="wallet-balance-bottom">
+                <div class="wallet-balance-account">
+                  <span>YOUR TASARA ACCOUNT NUMBER</span>
+                  <div class="wallet-account-inline"><strong id="walletAccountNumber">—</strong>
+                    <button type="button" class="wallet-copy-hero" id="copyAccountHeroBtn" aria-label="Copy account number" title="Copy account number">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="wallet-balance-actions">
+                  <button type="button" class="wallet-action-primary" data-wallet-view="send">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg> Send Omni
+                  </button>
+                  <button type="button" class="wallet-action-secondary" data-wallet-view="receive">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7 17 17M7 17h10V7"/></svg> Receive
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wallet-overview-grid">
+              <section class="wallet-surface wallet-account-summary">
+                <div class="wallet-section-heading">
+                  <div><span class="wallet-section-kicker">YOUR TASARA DETAILS</span><h2>Wallet information</h2></div>
+                  <span class="wallet-section-mark">01</span>
+                </div>
+                <div class="wallet-detail-line"><span>Wallet status</span><strong id="walletDetailStatus">Active</strong></div>
+                <div class="wallet-detail-line"><span>Coin</span><strong>Omni</strong></div>
+                <div class="wallet-detail-line"><span>Platform</span><strong>TASARA</strong></div>
+                <div class="wallet-detail-line"><span>Account code</span><strong id="walletDetailAccount">—</strong></div>
+                <button type="button" class="wallet-copy-account" id="copyAccountBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg> Copy account number</button>
+                <p class="wallet-account-note" id="accountCodeNote">Share this number only with members who need to send you Omni.</p>
+              </section>
+
+              <section class="wallet-surface wallet-recent-card">
+                <div class="wallet-section-heading">
+                  <div><span class="wallet-section-kicker">YOUR LATEST ACTIVITY</span><h2>Recent transactions</h2></div>
+                  <button type="button" class="wallet-text-link" data-wallet-view="activity">View all <span>→</span></button>
+                </div>
+                <div class="wallet-recent-list" id="walletRecentList">
+                  <div class="wallet-empty-inline">Your transactions will appear here.</div>
+                </div>
+              </section>
+            </div>
+
+            <div class="wallet-disclaimer"><span>i</span><p>Omni is not a financial instrument. It is a TASARA network-only coin and may be used and transferred only within TASARA through supported platform functions. Transfers support amounts from 0.001 Omni, up to three decimal places.</p></div>
+          </section>
+
+          <!-- SEND -->
+          <section class="wallet-view" id="walletViewSend" aria-labelledby="sendTitle">
+            <div class="wallet-inner-heading"><div class="eyebrow">MOVE OMNI</div><h2 id="sendTitle">Send Omni</h2><p>Send Omni to another eligible TASARA member using their TASARA account code.</p></div>
+            <div class="wallet-send-layout">
+              <section class="wallet-surface wallet-send-form-card">
+                <div class="wallet-section-heading"><div><span class="wallet-section-kicker">NEW TRANSFER</span><h2>Transfer details</h2></div><span class="wallet-section-mark">02</span></div>
+                <div class="wallet-send-available"><span>Available balance</span><strong id="walletSendAvailableBalance">— OMNI</strong></div>
+                <form id="walletSendForm" novalidate>
+                  <div class="wallet-form-field">
+                    <label for="walletRecipient">Recipient TASARA account code</label>
+                    <input id="walletRecipient" name="recipient" type="text" inputmode="text" autocomplete="off" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="Enter TASARA account code" required>
+                    <small>Check the account code carefully before continuing.</small>
+                  </div>
+                  <div class="wallet-form-field">
+                    <label for="walletSendAmount">Amount to send</label>
+                    <div class="wallet-input-suffix"><input id="walletSendAmount" name="amount" type="number" min="0.001" step="0.001" inputmode="decimal" placeholder="0.000" required><span>OMNI</span></div>
+                    <small>Enter an amount to three decimal places (minimum 0.001 Omni).</small>
+                    <div class="wallet-amount-presets" aria-label="Suggested amounts">
+                      <button type="button" data-amount="1">1</button><button type="button" data-amount="5">5</button><button type="button" data-amount="10">10</button><button type="button" data-amount="25">25</button>
+                    </div>
+                  </div>
+                  <div class="wallet-form-field">
+                    <label for="walletSendMemo">Transfer note <span>(optional)</span></label>
+                    <input id="walletSendMemo" name="memo" type="text" maxlength="140" placeholder="What is this transfer for?">
+                  </div>
+                  <div class="wallet-form-error" id="walletSendError" role="alert" hidden></div>
+                  <div class="wallet-form-actions" id="walletReviewActions"><button class="btn btn-primary" type="submit">Review transfer <span>→</span></button></div>
+                  <div class="wallet-transfer-confirm" id="walletTransferConfirm" hidden>
+                    <div class="wallet-confirm-heading"><span>REVIEW BEFORE SENDING</span><strong>Confirm your transfer</strong></div>
+                    <div class="wallet-confirm-line"><span>Recipient account</span><strong id="confirmRecipient">—</strong></div>
+                    <div class="wallet-confirm-line"><span>Amount</span><strong id="confirmAmount">—</strong></div>
+                    <div class="wallet-confirm-line"><span>Transfer note</span><strong id="confirmMemo">—</strong></div>
+                    <p>Every transfer is recorded permanently. You cannot undo one yourself; if something goes wrong, a TASARA Administrator can reverse it.</p>
+                    <div class="wallet-form-actions"><button class="btn btn-ghost" type="button" id="cancelTransferBtn">Go back</button><button class="btn btn-primary" type="button" id="confirmTransferBtn">Confirm and send</button></div>
+                  </div>
+                </form>
+              </section>
+              <aside class="wallet-surface wallet-send-aside">
+                <div class="wallet-aside-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+                <h3>Before you send</h3>
+                <ul><li>Confirm the recipient's account code with them.</li><li>Check the amount before confirming.</li><li>Do not share your sign-in password or verification codes.</li><li>If something looks wrong, stop and contact TASARA support before sending.</li></ul>
+                <div class="wallet-aside-rule"></div>
+                <p>Anyone on TASARA can send Omni to anyone else: buyers, Merchant Stewards and the TASARA team. Merchant Stewards need to be approved first.</p>
+                <div class="wallet-aside-rule"></div>
+                <p>TASARA checks your available balance when you confirm the transfer.</p>
+              </aside>
+            </div>
+          </section>
+
+          <!-- RECEIVE -->
+          <section class="wallet-view" id="walletViewReceive" aria-labelledby="receiveTitle">
+            <div class="wallet-inner-heading"><div class="eyebrow">GET OMNI</div><h2 id="receiveTitle">Receive Omni</h2><p>Share your TASARA account code with an eligible member so they can send you Omni.</p></div>
+            <div class="wallet-receive-layout">
+              <section class="wallet-receive-hero">
+                <span class="wallet-section-kicker">YOUR ACCOUNT NUMBER</span>
+                <div class="wallet-receive-number" id="receiveAccountNumber">—</div>
+                <p>Share this account code with the person sending you Omni. Always make sure they have the correct account number.</p>
+                <button type="button" class="wallet-receive-copy" id="receiveCopyBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg> Copy account number</button>
+              </section>
+              <section class="wallet-surface wallet-receive-steps">
+                <div class="wallet-section-heading"><div><span class="wallet-section-kicker">HOW TO RECEIVE</span><h2>Three simple steps</h2></div><span class="wallet-section-mark">03</span></div>
+                <div class="wallet-step"><span>1</span><div><strong>Share your number</strong><p>Send your TASARA account code to the member paying you.</p></div></div>
+                <div class="wallet-step"><span>2</span><div><strong>They send Omni</strong><p>The sender enters your account code and confirms the transfer.</p></div></div>
+                <div class="wallet-step"><span>3</span><div><strong>Check your activity</strong><p>When the transfer is confirmed, the received Omni appears in your balance and transaction history.</p></div></div>
+                <div class="wallet-disclaimer wallet-disclaimer-compact"><span>i</span><p>Omni reaches your wallet through a transfer from another eligible TASARA member or an Administrator allocation. Bank deposits, card payments and external wallets are not supported.</p></div>
+              </section>
+            </div>
+          </section>
+
+          <!-- ACTIVITY -->
+          <section class="wallet-view" id="walletViewActivity" aria-labelledby="activityTitle">
+            <div class="wallet-inner-heading wallet-activity-heading"><div><div class="eyebrow">WALLET RECORDS</div><h2 id="activityTitle">Transaction history</h2><p>Review Omni sent and received through your TASARA wallet.</p></div><button type="button" class="wallet-export-btn" id="exportHistoryBtn">Export loaded records <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></button></div>
+            <section class="wallet-surface wallet-history-card">
+              <div class="wallet-history-toolbar">
+                <div class="wallet-history-filters" role="group" aria-label="Filter transaction history">
+                  <button type="button" class="is-active" data-history-filter="all" aria-pressed="true">All</button>
+                  <button type="button" data-history-filter="sent" aria-pressed="false">Sent</button>
+                  <button type="button" data-history-filter="received" aria-pressed="false">Received</button>
+                </div>
+                <label class="wallet-history-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="historySearch" type="search" placeholder="Search transactions…" aria-label="Search transactions"></label>
+              </div>
+              <div class="wallet-history-list" id="walletHistoryList"><div class="wallet-empty-inline">Loading transaction records…</div></div>
+              <div class="wallet-history-loadmore"><span id="historyCount">Showing your latest records</span><button type="button" id="loadMoreBtn" hidden>Load older transactions ↓</button></div>
+            </section>
+            <p class="wallet-history-note">Only the records loaded on this page are included in the export. Use “Load older transactions” to include earlier activity.</p>
+          </section>
+        </div>
+      </main>
+
+      <footer class="wallet-footer"><span>TASARA · Omni wallet</span><span>Omni is a TASARA network-only coin · <a href="contact.html">Support</a></span></footer>
+    </div>
+  </div>
+
+  <nav class="wallet-mobile-nav" aria-label="Wallet navigation">
+    <button type="button" class="active" data-wallet-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17"/></svg><span>Overview</span></button>
+    <button type="button" data-wallet-view="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg><span>Send</span></button>
+    <button type="button" data-wallet-view="receive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7 17 17M7 17h10V7"/></svg><span>Receive</span></button>
+    <button type="button" data-wallet-view="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Activity</span></button>
+  </nav>
+
+  <div class="wallet-modal-backdrop" id="transactionModal" hidden>
+    <section class="wallet-detail-modal" role="dialog" aria-modal="true" aria-labelledby="transactionModalTitle">
+      <button type="button" class="wallet-modal-close" id="closeTransactionModal" aria-label="Close transaction details">×</button>
+      <div class="eyebrow">TASARA · TRANSACTION</div>
+      <h2 id="transactionModalTitle">Transaction details</h2>
+      <div id="transactionDetailContent"></div>
+    </section>
+  </div>
+  <div class="wallet-toast" id="walletToast" role="status" aria-live="polite"></div>
+
+  <script src="assets/js/main.js" defer></script>
+  <script type="module" src="assets/js/ask-tasara.js"></script>
+  <script type="module" src="assets/js/pages/wallet.js"></script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        }
+      ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/process-maintenance",
+      "schedule": "0 9 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/v1/admin-allocations",
+      "destination": "/api/v1/admin/allocations"
+    },
+    {
+      "source": "/api/v1/admin-audit",
+      "destination": "/api/v1/admin/audit"
+    },
+    {
+      "source": "/api/v1/admin-block-account",
+      "destination": "/api/v1/admin/block-account"
+    },
+    {
+      "source": "/api/v1/admin-increase-supply",
+      "destination": "/api/v1/admin/increase-supply"
+    },
+    {
+      "source": "/api/v1/admin-reverse",
+      "destination": "/api/v1/admin/reverse"
+    },
+    {
+      "source": "/api/v1/admin-seller-decision",
+      "destination": "/api/v1/admin/seller-decision"
+    },
+    {
+      "source": "/api/v1/admin-supply",
+      "destination": "/api/v1/admin/supply"
+    },
+    {
+      "source": "/api/v1/admin-transactions",
+      "destination": "/api/v1/admin/transactions"
+    },
+    {
+      "source": "/api/v1/admin-wallet-lookup",
+      "destination": "/api/v1/admin/wallet-lookup"
+    },
+    {
+      "source": "/api/v1/admin-wallet-status",
+      "destination": "/api/v1/admin/wallet-status"
+    }
+  ]
+}
