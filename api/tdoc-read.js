@@ -93,7 +93,7 @@ export function createTdocReadHandler(deps = {}) {
       for await (const chunk of result.stream) chunks.push(chunk);
       const bytes = Buffer.concat(chunks);
 
-      const extension = url.pathname.split('.').pop();
+      const extension = new URL(url).pathname.split('.').pop();
       const contentType = EXTENSION_CONTENT_TYPES[extension] || 'application/octet-stream';
 
       res.status(200);
