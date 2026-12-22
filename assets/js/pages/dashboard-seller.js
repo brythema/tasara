@@ -3,6 +3,7 @@ import { getCurrentProfile, hasCurrentLegalAcceptance, observeAuth } from '../fi
 import { ROLES, SELLER_STATUSES } from '../firebase/constants.js';
 import { observeSeller } from '../firebase/profiles.js';
 import { getSellerTier } from '../firebase/tiers.js';
+import { SELLER_TELEGRAM_URL } from '../firebase/firebase-config.js';
 import { uploadSellerGovernmentId } from '../firebase/seller-documents.js';
 import { updateSellerDetails } from '../economy/economy-api.js';
 
@@ -175,6 +176,17 @@ onReady(async () => {
         dashboardUploadBtn.disabled = false;
         dashboardUploadBtn.textContent = 'Upload document';
       }
+    });
+
+    document.getElementById('joinSellerBtn')?.addEventListener('click', () => {
+      const btn = document.getElementById('joinSellerBtn');
+      if (btn.disabled) return;
+      btn.classList.add('tilted');
+      /* Open synchronously inside the click: a delayed window.open is treated
+         as a weaker user gesture and can be popup-blocked. Only approved
+         sellers may reach the community; renderStatus() keeps the button
+         disabled until the live status snapshot says approved. */
+      window.open(SELLER_TELEGRAM_URL, '_blank', 'noopener');
     });
 
     observeAuth(services, async user => {
